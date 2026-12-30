@@ -103,6 +103,9 @@ def _build_workflow_kwargs(req: GenerateRequest, prepared: dict[str, Any]) -> di
         "existing_analogies": req.existing_analogies if hasattr(req, "existing_analogies") else None,
         "fixed_dimension": req.fixed_dimension if hasattr(req, "fixed_dimension") else None,
         "dimension_only_mode": req.dimension_only_mode if hasattr(req, "dimension_only_mode") else None,
+        "collaborative_terms": (
+            req.collaborative_terms if hasattr(req, "collaborative_terms") else None
+        ),
         "use_rag": req.use_rag if req.use_rag else False,
         "rag_top_k": req.rag_top_k if req.rag_top_k else 5,
         "diagram_id": req.diagram_id,

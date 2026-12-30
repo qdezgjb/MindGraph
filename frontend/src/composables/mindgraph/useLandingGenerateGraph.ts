@@ -304,6 +304,15 @@ export function useLandingGenerateGraph(options: {
               if (metadata.diagram_type) {
                 serverProgressDiagramType = metadata.diagram_type
               }
+              if (metadata.message) {
+                const stepPrefix =
+                  typeof metadata.stage_index === 'number' &&
+                  typeof metadata.stage_total === 'number' &&
+                  metadata.stage_total > 0
+                    ? `[${metadata.stage_index}/${metadata.stage_total}] `
+                    : ''
+                showReplacingNotification(`${stepPrefix}${metadata.message}`, 'info', 8000)
+              }
             },
             onComplete: (result) => {
               completePayload = result

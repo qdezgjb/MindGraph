@@ -10,6 +10,7 @@ import { storeToRefs } from 'pinia'
 import { ElDropdown, ElTooltip } from 'element-plus'
 
 import {
+  Award,
   Bot,
   ChevronDown,
   Download,
@@ -21,6 +22,7 @@ import {
   LayoutGrid,
   Lightbulb,
   Link2,
+  Loader2,
   LoaderCircle,
   MessageSquare,
   Mic,
@@ -94,6 +96,11 @@ import { useMindMapV2Chrome } from '@/composables/mindMap/useMindMapV2Chrome'
 import { requestCanvasSuggestion } from '@/composables/mindmate/canvasSuggestionRelay'
 import { useMindMateBranding } from '@/composables/mindmate/useMindMateBranding'
 import {
+  closeConceptMapAssessmentPanel,
+  useConceptMapAssessment,
+} from '@/composables/novakConceptMap/useConceptMapAssessment'
+import { useConceptMapAutoLayout } from '@/composables/novakConceptMap/useConceptMapAutoLayout'
+import {
   exitExpertSkeletonMap,
   resetExpertSkeletonSession,
   startExpertSkeletonMap,
@@ -155,6 +162,8 @@ const diagramStore = useDiagramSession()
 const authStore = useAuthStore()
 const panelsStore = usePanelsStore()
 const expertSkeleton = useExpertSkeletonMap()
+const conceptMapAssessment = useConceptMapAssessment()
+const conceptMapAutoLayout = useConceptMapAutoLayout()
 const savedDiagramsStore = useSavedDiagramsStore()
 const shareSeminarOpen = ref(false)
 const knowledgeOpen = ref(false)
@@ -346,7 +355,11 @@ function handleWorksheetTextMenuClick() {
   eventBus.emit('toolbar:worksheet_text_requested', {})
 }
 
-const handdrawnConceptMapLabel = computed(() => t('conceptMap.novak.handdrawn'))
+const handdrawnConceptMapLabel = computed(() => {
+  if (currentLanguage.value === 'zh') return '自由绘图'
+  if (currentLanguage.value === 'zh-tw') return '自由繪圖'
+  return 'Free Drawing'
+})
 
 const handdrawnConfirmCopy = computed(() => ({
   title: t('conceptMap.novak.handdrawnClearTitle'),
@@ -368,6 +381,7 @@ async function handleHanddrawnConceptMapClick(): Promise<void> {
   }
 
   resetExpertSkeletonSession()
+  closeConceptMapAssessmentPanel()
   const focusNode = clearCanvasForHanddrawnConceptMap(diagramStore, currentLanguage.value)
   openHanddrawnFocusPrompt(focusNode.id)
   if (handdrawnFocusEditTimer !== null) {
@@ -383,6 +397,40 @@ async function handleHanddrawnConceptMapClick(): Promise<void> {
 
 const expertSkeletonMapLabel = computed(() => t('conceptMap.novak.expertSkeleton'))
 
+const conceptParkingLotLabel = computed(() => {
+  if (currentLanguage.value === 'zh') return '概念停车场'
+  if (currentLanguage.value === 'zh-tw') return '概念停車場'
+  return 'Concept Parking Lot'
+})
+
+const conceptMapAutoLayoutLabel = computed(() => {
+  if (conceptMapAutoLayout.layoutBusy.value) {
+    if (currentLanguage.value === 'zh') return '正在布局…'
+    if (currentLanguage.value === 'zh-tw') return '正在佈局…'
+    return 'Laying out…'
+  }
+  if (currentLanguage.value === 'zh') return 'AI 一键布局'
+  if (currentLanguage.value === 'zh-tw') return 'AI 一鍵佈局'
+  return 'AI Auto Layout'
+})
+
+async function handleConceptMapAutoLayoutClick(): Promise<void> {
+  if (conceptMapAutoLayout.layoutBusy.value) return
+  if (aiBlockedByCollab.value) {
+    notifyCollabGuestAiBlocked()
+    return
+  }
+  closeHanddrawnFocusPrompt()
+  closeConceptMapAssessmentPanel()
+  if (expertSkeleton.isOpen.value) {
+    exitExpertSkeletonMap(diagramStore)
+  }
+  await conceptMapAutoLayout.runAutoLayout({
+    mode: 'ai',
+    foldSharedPhrases: true,
+  })
+}
+
 function handleExpertSkeletonMapClick(): void {
   if (expertSkeleton.isOpen.value) {
     exitExpertSkeletonMap(diagramStore)
@@ -397,6 +445,30 @@ function handleExpertSkeletonMapClick(): void {
 
   panelsStore.closeDiagramBrainstorm()
   closeHanddrawnFocusPrompt()
+  closeConceptMapAssessmentPanel()
+}
+
+const conceptMapAssessLabel = computed(() => {
+  if (currentLanguage.value === 'zh') return '概念图自动评分'
+  if (currentLanguage.value === 'zh-tw') return '概念圖自動評分'
+  return 'Auto Score Map'
+})
+
+function handleConceptMapAssessClick(): void {
+  if (conceptMapAssessment.isOpen.value) {
+    closeConceptMapAssessmentPanel()
+    return
+  }
+  if (aiBlockedByCollab.value) {
+    notifyCollabGuestAiBlocked()
+    return
+  }
+  panelsStore.closeDiagramBrainstorm()
+  if (expertSkeleton.isOpen.value) {
+    exitExpertSkeletonMap(diagramStore)
+  }
+  closeHanddrawnFocusPrompt()
+  void conceptMapAssessment.runAssessment()
 }
 
 function requireNodeSelection(action: () => void): void {
@@ -1111,26 +1183,6 @@ watch(
         <div class="mm-btn-group">
           <ElTooltip
             v-if="caps.conceptMap"
-            :content="handdrawnConceptMapLabel"
-            placement="bottom"
-            :disabled="shortLabels"
-          >
-            <button
-              type="button"
-              class="mm-btn"
-              data-testid="concept-map-handdrawn-btn"
-              :aria-label="handdrawnConceptMapLabel"
-              @click="handleHanddrawnConceptMapClick"
-            >
-              <PenTool class="w-4 h-4" />
-              <MmToolbarLabel
-                class="mm-btn__label"
-                k="conceptMap.novak.handdrawn"
-              />
-            </button>
-          </ElTooltip>
-          <ElTooltip
-            v-if="caps.conceptMap"
             :content="expertSkeletonMapLabel"
             placement="bottom"
             :disabled="shortLabels"
@@ -1148,6 +1200,32 @@ watch(
                 class="mm-btn__label"
                 k="conceptMap.novak.expertSkeleton"
               />
+            </button>
+          </ElTooltip>
+          <ElTooltip
+            v-if="caps.conceptMap"
+            :content="
+              aiBlockedByCollab ? t('canvas.toolbar.collabAiBlocked') : conceptMapAssessLabel
+            "
+            placement="bottom"
+            :disabled="shortLabels && !aiBlockedByCollab"
+          >
+            <button
+              type="button"
+              class="mm-btn"
+              :class="{
+                'is-active': conceptMapAssessment.isOpen.value,
+                'is-dimmed': aiBlockedByCollab,
+              }"
+              data-testid="concept-map-assess-btn"
+              :aria-disabled="aiBlockedByCollab"
+              :aria-label="
+                aiBlockedByCollab ? t('canvas.toolbar.collabAiBlocked') : conceptMapAssessLabel
+              "
+              @click="handleConceptMapAssessClick"
+            >
+              <Award class="w-4 h-4" />
+              <span class="mm-btn__label">{{ conceptMapAssessLabel }}</span>
             </button>
           </ElTooltip>
           <I18nTooltip
@@ -1397,6 +1475,56 @@ watch(
             :compact="props.compact"
             :short-labels="shortLabels"
           />
+          <ElTooltip
+            v-if="caps.conceptMap"
+            :content="handdrawnConceptMapLabel"
+            placement="bottom"
+            :disabled="shortLabels"
+          >
+            <button
+              type="button"
+              class="mm-btn"
+              data-testid="concept-map-handdrawn-btn"
+              :aria-label="handdrawnConceptMapLabel"
+              @click="handleHanddrawnConceptMapClick"
+            >
+              <PenTool class="w-4 h-4" />
+              <span class="mm-btn__label">{{ handdrawnConceptMapLabel }}</span>
+            </button>
+          </ElTooltip>
+          <ElTooltip
+            v-if="caps.conceptMap"
+            :content="
+              aiBlockedByCollab ? t('canvas.toolbar.collabAiBlocked') : conceptMapAutoLayoutLabel
+            "
+            placement="bottom"
+            :disabled="shortLabels && !aiBlockedByCollab"
+          >
+            <button
+              type="button"
+              class="mm-btn"
+              :class="{
+                'is-dimmed': aiBlockedByCollab || conceptMapAutoLayout.layoutBusy.value,
+              }"
+              :disabled="conceptMapAutoLayout.layoutBusy.value"
+              :aria-disabled="aiBlockedByCollab || conceptMapAutoLayout.layoutBusy.value"
+              data-testid="concept-map-auto-layout-btn"
+              :aria-label="
+                aiBlockedByCollab ? t('canvas.toolbar.collabAiBlocked') : conceptMapAutoLayoutLabel
+              "
+              @click="onGuestAiToolClick($event, handleConceptMapAutoLayoutClick)"
+            >
+              <Loader2
+                v-if="conceptMapAutoLayout.layoutBusy.value"
+                class="w-4 h-4 animate-spin"
+              />
+              <Sparkles
+                v-else
+                class="w-4 h-4"
+              />
+              <span class="mm-btn__label">{{ conceptMapAutoLayoutLabel }}</span>
+            </button>
+          </ElTooltip>
           <I18nTooltip
             :k="
               aiBlockedByCollab
@@ -1541,7 +1669,33 @@ watch(
               </button>
             </span>
           </ElTooltip>
+          <ElTooltip
+            v-if="caps.conceptMap"
+            :content="
+              aiBlockedByCollab ? t('canvas.toolbar.collabAiBlocked') : conceptParkingLotLabel
+            "
+            placement="bottom"
+            :disabled="shortLabels && !aiBlockedByCollab"
+          >
+            <button
+              type="button"
+              class="mm-btn"
+              :class="{
+                'is-active': ribbon.isDiagramBrainstormOpen,
+                'is-dimmed': aiBlockedByCollab,
+              }"
+              :aria-label="
+                aiBlockedByCollab ? t('canvas.toolbar.collabAiBlocked') : conceptParkingLotLabel
+              "
+              :aria-disabled="aiBlockedByCollab"
+              @click="onGuestAiToolClick($event, () => handleToolSelect('waterfall'))"
+            >
+              <LayoutGrid class="w-4 h-4" />
+              <span class="mm-btn__label">{{ conceptParkingLotLabel }}</span>
+            </button>
+          </ElTooltip>
           <I18nTooltip
+            v-else
             :k="
               aiBlockedByCollab
                 ? 'canvas.toolbar.collabAiBlocked'
@@ -1554,10 +1708,9 @@ watch(
               type="button"
               class="mm-btn"
               :class="{
-                'is-active':
-                  caps.thinkingMapChrome || caps.conceptMap
-                    ? ribbon.isDiagramBrainstormOpen
-                    : activeTool === 'waterfall',
+                'is-active': caps.thinkingMapChrome
+                  ? ribbon.isDiagramBrainstormOpen
+                  : activeTool === 'waterfall',
                 'is-dimmed': aiBlockedByCollab,
               }"
               :aria-label="
