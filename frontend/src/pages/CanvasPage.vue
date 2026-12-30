@@ -58,6 +58,8 @@ import ExpertSkeletonPanel from '@/components/canvas/ExpertSkeletonPanel.vue'
 import HanddrawnFocusQuestionPrompt from '@/components/canvas/HanddrawnFocusQuestionPrompt.vue'
 import LearningSheetExportNudge from '@/components/canvas/LearningSheetExportNudge.vue'
 import LearningSheetFloatBar from '@/components/canvas/LearningSheetFloatBar.vue'
+import CausalLoopGenerateModal from '@/components/canvas/CausalLoopGenerateModal.vue'
+import CausalLoopToolbarOverlay from '@/components/canvas/CausalLoopToolbarOverlay.vue'
 import NovakConceptMapGenerateModal from '@/components/canvas/NovakConceptMapGenerateModal.vue'
 import DiagramCanvasHost from '@/components/diagram/DiagramCanvasHost.vue'
 import KittyCanvasAnchor from '@/components/kitty/KittyCanvasAnchor.vue'
@@ -77,6 +79,7 @@ import {
   useNotifications,
   useSnapshotHistory,
 } from '@/composables'
+import { openCausalLoopGenerateModal } from '@/composables/causalLoop/useCausalLoopGenerate'
 import { useSchoolTierFeatures } from '@/composables/auth/useSchoolTierFeatures'
 import {
   diagramShareEditorName,
@@ -900,6 +903,12 @@ eventBus.onWithOwner(
     if (isAIGenerating.value) return
     if (diagramStore.type === 'concept_map') {
       handleConceptGeneration()
+      return
+    }
+    if (diagramStore.type === 'causal_loop_diagram') {
+      openCausalLoopGenerateModal(
+        typeof data?.topic === 'string' && data.topic.trim() ? data.topic.trim() : undefined
+      )
       return
     }
     const topicOverride =
@@ -1772,6 +1781,7 @@ onUnmounted(() => {
     <LearningSheetFloatBar v-if="showLearningSheetExportNudge" />
     <DragPracticeSetupModal v-if="!teacherOffline" />
     <NovakConceptMapGenerateModal v-if="!teacherOffline" />
+    <CausalLoopGenerateModal v-if="!teacherOffline" />
 
     <!-- Collab UI: participant rail, session modal, active-session banner -->
     <CanvasCollabOverlay
@@ -1916,6 +1926,7 @@ onUnmounted(() => {
           />
 
           <HanddrawnFocusQuestionPrompt v-if="diagramStore.type === 'concept_map'" />
+          <CausalLoopToolbarOverlay v-if="diagramStore.type === 'causal_loop_diagram'" />
           <MindMapSidePanel
             v-if="showMindMapSidePanel && activeTool && !dragPracticeSplitOpen"
             :tool="activeTool"

@@ -760,6 +760,73 @@ defineProps<{
         fill="#ef5350"
       />
     </svg>
+
+    <!-- Causal Loop Diagram -->
+    <svg
+      v-else-if="type === 'causal_loop_diagram'"
+      viewBox="0 0 200 150"
+      class="diagram-svg"
+    >
+      <circle
+        class="anim-ring"
+        cx="66"
+        cy="75"
+        r="34"
+        fill="none"
+        stroke="#80cbc4"
+        stroke-width="3.2"
+      />
+      <circle
+        class="anim-ring"
+        cx="134"
+        cy="75"
+        r="34"
+        fill="none"
+        stroke="#80cbc4"
+        stroke-width="3.2"
+      />
+      <polygon
+        class="anim-node"
+        points="61,35 73,41 61,47"
+        fill="#4db6ac"
+      />
+      <polygon
+        class="anim-node"
+        points="71,103 59,109 71,115"
+        fill="#4db6ac"
+      />
+      <polygon
+        class="anim-node"
+        points="129,35 141,41 129,47"
+        fill="#4db6ac"
+      />
+      <polygon
+        class="anim-node"
+        points="139,103 127,109 139,115"
+        fill="#4db6ac"
+      />
+      <circle
+        class="anim-node"
+        cx="100"
+        cy="75"
+        r="18"
+        fill="#009688"
+      />
+      <circle
+        class="anim-node"
+        cx="32"
+        cy="75"
+        r="14"
+        fill="#26a69a"
+      />
+      <circle
+        class="anim-node"
+        cx="168"
+        cy="75"
+        r="14"
+        fill="#26a69a"
+      />
+    </svg>
   </div>
 </template>
 

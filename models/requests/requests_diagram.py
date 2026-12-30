@@ -118,6 +118,14 @@ class GenerateRequest(BaseModel):
             "dimension)"
         ),
     )
+    collaborative_terms: Optional[List[str]] = Field(
+        None,
+        max_length=25,
+        description=(
+            "Concept map Human-AI co-creation terms (concepts and/or linking phrases) "
+            "that must appear in the generated Novak concept map"
+        ),
+    )
     generation_instructions: Optional[str] = Field(
         None,
         max_length=5000,
