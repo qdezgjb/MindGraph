@@ -98,6 +98,7 @@ export function useAppSidebar() {
 
   const currentMode = computed(() => {
     const path = router.currentRoute.value.path
+    if (path === '/mindagent') return 'mindagent'
     if (path.startsWith('/mindmate')) return 'mindmate'
     if (
       path.startsWith('/mindgraph') ||
@@ -118,14 +119,7 @@ export function useAppSidebar() {
     if (path.startsWith('/my-library')) return 'my-library'
     if (path.startsWith('/library')) return 'library'
     if (path.startsWith('/clip-teaching')) return 'clip-teaching'
-    if (
-      path.startsWith('/school-dashboard') ||
-      path.startsWith('/smart-response') ||
-      path.startsWith('/teacher-usage') ||
-      path.startsWith('/admin')
-    ) {
-      return 'admin'
-    }
+    if (router.currentRoute.value.name === 'Admin') return 'admin'
     if (path.startsWith('/workshop-chat')) return 'workshop-chat'
     if (path.startsWith('/training')) return 'training'
     if (path.startsWith('/certification')) return 'certification'
@@ -345,6 +339,7 @@ export function useAppSidebar() {
   }
 
   const routeMap: Record<string, string> = {
+    mindagent: '/mindagent',
     mindmate: '/mindmate',
     mindgraph: '/mindgraph',
     'teaching-workspace': '/teaching-workspace',
@@ -534,7 +529,7 @@ export function useAppSidebar() {
     }
     // MindGraph and MindMate stay single-click links. Their history lives
     // under the module list and is not an accordion on the nav item.
-    if (index === 'mindgraph' || index === 'mindmate') {
+    if (index === 'mindgraph' || index === 'mindmate' || index === 'mindagent') {
       if (expandedPanel.value === 'mindgraph' || expandedPanel.value === 'mindmate') {
         expandedPanel.value = null
       }

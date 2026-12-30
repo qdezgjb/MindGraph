@@ -12,15 +12,15 @@ const MOBILE_ROUTE_MAP: Record<string, string> = {
 }
 
 const MOBILE_REDIRECT_SKIP_PREFIXES = [
-  '/login',
   '/auth',
   '/privacy',
   '/export-render',
-  '/dashboard',
+  '/thinking-coins/upgrade',
   '/admin',
   '/certification',
   '/certificate',
   '/clip-teaching',
+  '/mindagent',
   '/my-library',
   '/l',
   '/c',
