@@ -105,7 +105,7 @@ import {
 } from '@/composables/mindMap/useLearningSheetCustomMode'
 import { useMindMapCanvasVisuals } from '@/composables/mindMap/useMindMapCanvasVisuals'
 import { useMindMapConnectorDebugLog } from '@/composables/mindMap/useMindMapConnectorDebugLog'
-import { openNovakConceptMapGenerateModal } from '@/composables/novakConceptMap/useNovakConceptMapGenerate'
+import { useNovakConceptMapNodeExpand } from '@/composables/novakConceptMap/useNovakConceptMapNodeExpand'
 import {
   diagramPresentationReadOnlyRef,
   resolvePresentationTeleportTarget,
@@ -590,11 +590,14 @@ const {
 const { generatingNodeId: nodeImageGeneratingNodeId } = useCanvasNodeImageGeneration()
 
 const { isGenerating: subgraphGenerating, generateSubgraph } = useMindMapSubgraphSuggest()
+const { isExpanding: novakNodeExpanding, expandAroundNode: expandNovakConceptNode } =
+  useNovakConceptMapNodeExpand()
+const anySubgraphGenerating = computed(() => subgraphGenerating.value || novakNodeExpanding.value)
 
 function runAiSubgraph(nodeId: string | null): void {
   if (!diagramRibbonCapabilities(diagramStore.type, useMindMapV2.value).subgraph) return
   if (diagramStore.type === 'concept_map') {
-    if (nodeId) openNovakConceptMapGenerateModal()
+    void expandNovakConceptNode(nodeId)
     return
   }
   if (isThinkingMapDiagramType(diagramStore.type)) {
@@ -1177,7 +1180,7 @@ defineExpose({
       :presentation-diagram-edit-locked="presentationDiagramEditLocked"
       :floating-toolbar-position="floatingToolbarPosition"
       :floating-toolbar-anchor-id="floatingToolbarAnchorId"
-      :subgraph-generating="subgraphGenerating"
+      :subgraph-generating="anySubgraphGenerating"
       :floating-toolbar-show-ai-subgraph="floatingToolbarShowAiSubgraph"
       :node-explain-open="nodeExplainVisible"
       :canvas-container="canvasContainer"
@@ -1198,7 +1201,7 @@ defineExpose({
       "
       :position="floatingToolbarPosition"
       :node-id="floatingToolbarAnchorId"
-      :ai-generating="subgraphGenerating"
+      :ai-generating="anySubgraphGenerating"
       :show-ai-subgraph="floatingToolbarShowAiSubgraph"
       @ai-subgraph-generate="handleAiSubgraphGenerate"
       @explain-node="handleFloatingToolbarExplainNode"

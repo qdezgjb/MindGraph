@@ -5,7 +5,7 @@
  * (handled by backend `NovakConceptMapAgent`), renders live 5-stage SSE progress,
  * and loads the resulting Canvas Persist Spec directly into the active diagram session.
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import { useDiagramKnowledgeSelection } from '@/composables/canvas/useDiagramKnowledgeSelection'
 import { useCollabGuestAiGate } from '@/composables/collab/useCollabGuestAiGate'
@@ -13,12 +13,16 @@ import {
   dismissReplacingNotification,
   showReplacingNotification,
 } from '@/composables/core/notifications'
+import { eventBus } from '@/composables/core/useEventBus'
 import { useLanguage } from '@/composables/core/useLanguage'
 import { useNotifications } from '@/composables/core/useNotifications'
 import { resolvePaintDiagramSession } from '@/composables/diagram/useDiagramSession'
 import { isPlaceholderText } from '@/composables/editor/placeholderText'
 import { useLearningAiGate } from '@/composables/learningSpace/useLearningAiGate'
 import { useOrgCustomLlm } from '@/composables/llm/useOrgCustomLlm'
+import { resetConceptMapAssessmentSession } from '@/composables/novakConceptMap/useConceptMapAssessment'
+import { resetExpertSkeletonSession } from '@/composables/novakConceptMap/useExpertSkeletonMap'
+import { closeHanddrawnFocusPrompt } from '@/composables/novakConceptMap/useHanddrawnConceptMap'
 import {
   prepareConceptMapStreamReveal,
   resetConceptMapStreamReveal,
@@ -29,8 +33,12 @@ import { applyThemeToConceptMapSpec } from '@/config/novakConceptMapStyle'
 import { diagramGenerationLanguages } from '@/diagramBilingual/generationRequest'
 import { ensureFontsForLanguageCode } from '@/fonts/promptLanguageFonts'
 import { useAuthStore } from '@/stores/auth'
+import { useConceptMapFocusReviewStore } from '@/stores/conceptMapFocusReview'
+import { useConceptMapRelationshipStore } from '@/stores/conceptMapRelationship'
+import { useConceptMapRootConceptReviewStore } from '@/stores/conceptMapRootConceptReview'
 import { stripConceptMapFocusQuestionPrefix } from '@/stores/diagram/diagramDefaultLabels'
 import { useLLMResultsStore } from '@/stores/llmResults'
+import { usePanelsStore } from '@/stores/panels'
 import { useSavedDiagramsStore } from '@/stores/savedDiagrams'
 import { authFetch } from '@/utils/api'
 import {
@@ -169,7 +177,19 @@ export function useNovakConceptMapGenerate() {
     if (!spec || typeof spec !== 'object') {
       return false
     }
+    // Clear stale overlays (assessment report/callouts, skeleton palette, handdrawn guide,
+    // pickers, selection) before loading the brand-new generated concept map.
+    resetConceptMapAssessmentSession()
+    resetExpertSkeletonSession()
+    closeHanddrawnFocusPrompt()
+    resetConceptMapStreamReveal()
+    usePanelsStore().closeDiagramBrainstorm()
+    useConceptMapFocusReviewStore().clear()
+    useConceptMapRootConceptReviewStore().clear()
+    useConceptMapRelationshipStore().clearAll()
+
     const diagramStore = resolvePaintDiagramSession()
+    diagramStore.clearSelection()
     const activeTheme = diagramStore.data?._mindmap_theme
     const specToLoad = activeTheme ? applyThemeToConceptMapSpec(spec, activeTheme) : spec
     const revealPrepared = useStreamReveal ? prepareConceptMapStreamReveal(specToLoad) : false
@@ -182,6 +202,33 @@ export function useNovakConceptMapGenerate() {
     }
     if (revealPrepared) {
       startConceptMapStreamRevealPlayback()
+    } else {
+      const emitGenFit = () => {
+        const nodeIds = (diagramStore.data?.nodes ?? []).map((n) => n.id).filter(Boolean)
+        if (nodeIds.length > 0) {
+          eventBus.emit('view:fit_to_nodes_requested', {
+            nodeIds,
+            animate: true,
+            duration: 300,
+            padding: { left: 0.12, right: 0.14, top: 0.08, bottom: 0.1 },
+            userInitiated: true,
+          })
+          return
+        }
+        eventBus.emit('view:fit_to_canvas_requested', {
+          animate: true,
+          userInitiated: true,
+        })
+      }
+      void nextTick(() => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(emitGenFit)
+          })
+        } else {
+          emitGenFit()
+        }
+      })
     }
     noteOrgGenerationCacheResult(payload)
     return true

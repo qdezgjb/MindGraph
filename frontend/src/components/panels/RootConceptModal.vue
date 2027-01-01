@@ -501,23 +501,7 @@ onMounted(async () => {
 
 .panel-header-body--tabbed {
   width: 100%;
-}
-
-@media (min-width: 769px) {
-  .panel-header--tabbed .panel-header-body--tabbed {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .panel-header--tabbed .panel-header-toolbar {
-    width: auto;
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
-  .panel-header--tabbed .panel-header-title--tabbed {
-    max-width: 8rem;
-  }
+  gap: 0.5rem;
 }
 
 @media (max-width: 768px) {

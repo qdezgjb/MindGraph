@@ -428,7 +428,7 @@ export function clearCanvasForHanddrawnConceptMap(
   diagramStore.initTitle(focusNode.text)
   diagramStore.pushHistory('Start hand-drawn concept map')
 
-  void nextTick(() => {
+  const emitHanddrawnFit = () => {
     eventBus.emit('view:fit_to_nodes_requested', {
       nodeIds: [focusNode.id],
       animate: true,
@@ -438,6 +438,13 @@ export function clearCanvasForHanddrawnConceptMap(
       topRatio: 0.14,
       userInitiated: true,
     })
+  }
+  void nextTick(() => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(emitHanddrawnFit)
+    } else {
+      emitHanddrawnFit()
+    }
   })
   return focusNode
 }

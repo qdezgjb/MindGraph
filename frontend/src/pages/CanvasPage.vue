@@ -141,6 +141,7 @@ import {
   diagramSpecLikelyNeedsMarkdownPipeline,
   loadDiagramMarkdownPipeline,
 } from '@/composables/core/diagramMarkdownPipeline'
+import { useTheme } from '@/composables/core/useTheme'
 import { DiagramSessionKey } from '@/composables/diagram/useDiagramSession'
 import { resolveCanvasPersistTargetId } from '@/composables/editor/canvasPersistTarget'
 import { useDiagramAutoSave } from '@/composables/editor/useDiagramAutoSave'
@@ -181,9 +182,15 @@ import {
   useConceptMapAssessment,
 } from '@/composables/novakConceptMap/useConceptMapAssessment'
 import {
+  exitExpertSkeletonMap,
   resetExpertSkeletonSession,
   useExpertSkeletonMap,
 } from '@/composables/novakConceptMap/useExpertSkeletonMap'
+import { closeHanddrawnFocusPrompt } from '@/composables/novakConceptMap/useHanddrawnConceptMap'
+import {
+  resetConceptMapStreamReveal,
+  useNovakConceptMapStreamReveal,
+} from '@/composables/novakConceptMap/useNovakConceptMapStreamReveal'
 import {
   setPresentationDiagramEditLocked,
   setPresentationFullscreenRoot,
@@ -274,31 +281,118 @@ const llmResultsStore = useLLMResultsStore()
 const panelsStore = usePanelsStore()
 const expertSkeleton = useExpertSkeletonMap()
 const conceptMapAssessment = useConceptMapAssessment()
+const novakStreamReveal = useNovakConceptMapStreamReveal()
+const { backgroundColor: canvasThemeBg } = useTheme({
+  diagramType: computed(() => diagramStore.type),
+})
 
-watch(
-  () => panelsStore.diagramBrainstormPanel.isOpen,
-  (open) => {
-    if (open && expertSkeleton.isOpen.value) {
-      expertSkeleton.closePanel()
+function scheduleConceptMapViewportFit(options?: { leftFloatingOverlayPx?: number }): void {
+  if (diagramStore.type !== 'concept_map') return
+  const runFit = () => {
+    if (
+      diagramStore.type !== 'concept_map' ||
+      novakStreamReveal.isActive.value ||
+      conceptMapAssessment.isOpen.value ||
+      expertSkeleton.isOpen.value
+    ) {
+      return
     }
-    if (open && conceptMapAssessment.isOpen.value) {
-      closeConceptMapAssessmentPanel()
+    const nodeIds = (diagramStore.data?.nodes ?? []).map((n) => n.id).filter(Boolean)
+    if (nodeIds.length === 0) return
+
+    const occludeRightPx = panelsStore.mindmatePanel.isOpen ? PANEL.MINDMATE_WIDTH : 0
+    const leftOverlayPx = options?.leftFloatingOverlayPx ?? 0
+    if (leftOverlayPx > 0) {
+      const canvasEl =
+        (document.querySelector('.canvas-page__diagram .vue-flow') as HTMLElement | null) ??
+        (document.querySelector('.canvas-page__diagram') as HTMLElement | null)
+      const width = canvasEl?.getBoundingClientRect().width ?? 0
+      const height = canvasEl?.getBoundingClientRect().height ?? 0
+      if (width > leftOverlayPx + 200 && height > 160) {
+        const clampedLeft = Math.min(leftOverlayPx, width * 0.44)
+        const leftRatio = Number(
+          ((2 * clampedLeft) / Math.max(160, width - 2 * clampedLeft)).toFixed(4)
+        )
+        eventBus.emit('view:fit_to_nodes_requested', {
+          nodeIds,
+          animate: true,
+          duration: 300,
+          padding: { left: leftRatio, right: 0.12, top: 0.08, bottom: 0.1 },
+          occludeRightPx,
+          userInitiated: true,
+        })
+        return
+      }
     }
+
+    // Use fit_to_nodes_requested so VueFlow reads live DOM container.clientWidth
+    // instead of stale ResizeObserver-cached dimensions right after a split panel toggles.
+    eventBus.emit('view:fit_to_nodes_requested', {
+      nodeIds,
+      animate: true,
+      duration: 300,
+      padding: { left: 0.12, right: 0.14, top: 0.08, bottom: 0.1 },
+      occludeRightPx,
+      userInitiated: true,
+    })
   }
+  void nextTick(() => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(runFit)
+    })
+  })
+}
+
+function clearConceptMapAuxiliaryOverlays(includeStreamReveal = false): void {
+  const hadAssessmentOpen = resetConceptMapAssessmentSession()
+  resetExpertSkeletonSession()
+  closeHanddrawnFocusPrompt()
+  if (includeStreamReveal) {
+    resetConceptMapStreamReveal()
+  }
+  if (diagramStore.type === 'concept_map') {
+    scheduleConceptMapViewportFit()
+  } else if (hadAssessmentOpen) {
+    void nextTick(() => {
+      window.requestAnimationFrame(() => {
+        eventBus.emit('view:fit_to_canvas_requested', {
+          animate: true,
+          userInitiated: true,
+        })
+      })
+    })
+  }
+}
+
+eventBus.onWithOwner(
+  'diagram:loaded',
+  () => {
+    clearConceptMapAuxiliaryOverlays(false)
+  },
+  'CanvasPage'
 )
 
-watch(
-  () => dragPracticeActive.value || dragPracticePicking.value,
-  (open) => {
-    if (open && conceptMapAssessment.isOpen.value) {
-      closeConceptMapAssessmentPanel()
-    }
-  }
+eventBus.onWithOwner(
+  'diagram:type_changed',
+  () => {
+    clearConceptMapAuxiliaryOverlays(true)
+  },
+  'CanvasPage'
+)
+
+eventBus.onWithOwner(
+  'diagram:reset_requested',
+  () => {
+    clearConceptMapAuxiliaryOverlays(true)
+  },
+  'CanvasPage'
 )
 
 onUnmounted(() => {
   resetExpertSkeletonSession()
   resetConceptMapAssessmentSession()
+  closeHanddrawnFocusPrompt()
+  resetConceptMapStreamReveal()
 })
 const { promptLanguage, t, currentLanguage } = useLanguage()
 const notify = useNotifications()
@@ -805,6 +899,77 @@ const mindMatePanelRight = computed(() => {
   }
   return `${base}px`
 })
+
+watch(
+  () => panelsStore.diagramBrainstormPanel.isOpen,
+  (open, wasOpen) => {
+    if (open && expertSkeleton.isOpen.value) {
+      expertSkeleton.closePanel()
+    }
+    if (open && conceptMapAssessment.isOpen.value) {
+      closeConceptMapAssessmentPanel()
+    }
+    if (open && activeTool.value && activeTool.value !== 'waterfall') {
+      closeActiveTool()
+    }
+    if (wasOpen !== undefined && open !== wasOpen && diagramStore.type === 'concept_map') {
+      scheduleConceptMapViewportFit()
+    }
+  }
+)
+
+watch(
+  () => dragPracticeSplitOpen.value,
+  (open, wasOpen) => {
+    if (open && conceptMapAssessment.isOpen.value) {
+      closeConceptMapAssessmentPanel()
+    }
+    if (open && expertSkeleton.isOpen.value) {
+      exitExpertSkeletonMap(diagramStore)
+    }
+    if (open) {
+      closeHanddrawnFocusPrompt()
+    }
+    if (wasOpen !== undefined && open !== wasOpen && diagramStore.type === 'concept_map') {
+      scheduleConceptMapViewportFit()
+    }
+  }
+)
+
+watch(
+  () => activeTool.value,
+  (tool, prevTool) => {
+    if (tool === prevTool || diagramStore.type !== 'concept_map') return
+    if (tool) {
+      if (conceptMapAssessment.isOpen.value) {
+        closeConceptMapAssessmentPanel()
+      }
+      if (expertSkeleton.isOpen.value) {
+        exitExpertSkeletonMap(diagramStore)
+      }
+      closeHanddrawnFocusPrompt()
+      if (tool !== 'waterfall' && panelsStore.diagramBrainstormPanel.isOpen) {
+        panelsStore.closeDiagramBrainstorm()
+      }
+    }
+    if (tool === 'one_sentence') {
+      // MindMapOneSentencePanel floats on the left (w-104 ≈ 416px + 12px inset);
+      // shift the concept map cleanly into the open right portion of the canvas.
+      scheduleConceptMapViewportFit({ leftFloatingOverlayPx: 444 })
+      return
+    }
+    scheduleConceptMapViewportFit()
+  }
+)
+
+watch(
+  () => panelsStore.mindmatePanel.isOpen,
+  (open, wasOpen) => {
+    if (wasOpen !== undefined && open !== wasOpen && diagramStore.type === 'concept_map') {
+      scheduleConceptMapViewportFit()
+    }
+  }
+)
 
 useCanvasSelectionReset()
 
@@ -1872,10 +2037,39 @@ onUnmounted(() => {
           : undefined
       "
     >
-      <!-- AI brainstorm panel (瀑布流) - left 50%, inset to clear floating toolbars -->
+      <!-- AI brainstorm panel (瀑布流 / 概念停车场) -->
       <Transition name="diagram-brainstorm-slide">
         <div
           v-if="
+            !dragPracticeSplitOpen &&
+            panelsStore.diagramBrainstormPanel.isOpen &&
+            !isViewer &&
+            !useMindMapV2 &&
+            !mindClassroomSlideDeck &&
+            diagramStore.type === 'concept_map'
+          "
+          class="diagram-brainstorm-panel-split shrink-0 flex flex-col self-stretch z-30"
+          :style="{
+            backgroundColor: canvasThemeBg,
+            paddingLeft: '24px',
+            paddingRight: '8px',
+            paddingTop: isMindMapRibbonFamily ? '10px' : `${PANEL_INSET.TOP}px`,
+            paddingBottom: isMindMapRibbonFamily ? '10px' : `${PANEL_INSET.BOTTOM}px`,
+          }"
+        >
+          <div
+            class="flex flex-1 flex-col min-h-0 bg-white dark:bg-gray-800 border border-slate-200/90 dark:border-gray-700 rounded-2xl shadow-[0_10px_28px_rgba(15,23,42,0.08),0_2px_6px_rgba(15,23,42,0.04)] overflow-hidden"
+            :style="{
+              width: 'min(380px, 28vw)',
+              minWidth: '330px',
+              maxWidth: '410px',
+            }"
+          >
+            <RootConceptModal @close="panelsStore.closeDiagramBrainstorm" />
+          </div>
+        </div>
+        <div
+          v-else-if="
             !dragPracticeSplitOpen &&
             panelsStore.diagramBrainstormPanel.isOpen &&
             !isViewer &&
@@ -1892,18 +2086,11 @@ onUnmounted(() => {
             maxHeight: `calc(var(--mg-vvh, 100dvh) - ${PANEL_INSET.VERTICAL_TOTAL}px)`,
           }"
         >
-          <RootConceptModal
-            v-if="diagramStore.type === 'concept_map'"
-            @close="panelsStore.closeDiagramBrainstorm"
-          />
-          <DiagramBrainstormPanel
-            v-else
-            @close="panelsStore.closeDiagramBrainstorm"
-          />
+          <DiagramBrainstormPanel @close="panelsStore.closeDiagramBrainstorm" />
         </div>
       </Transition>
 
-      <!-- Expert skeleton concept palette (专家骨架图概念库) - same split layout as AI Brainstorm -->
+      <!-- Expert skeleton concept palette (专家骨架图概念库) - unified seamless concept-map split shell -->
       <Transition name="diagram-brainstorm-slide">
         <div
           v-if="
@@ -1914,17 +2101,59 @@ onUnmounted(() => {
             !isViewer &&
             !mindClassroomSlideDeck
           "
-          class="diagram-brainstorm-panel-split shrink-0 flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl overflow-hidden ml-4 mr-2 self-stretch"
+          class="diagram-brainstorm-panel-split shrink-0 flex flex-col self-stretch z-30"
           :style="{
-            width: '50%',
-            minWidth: `${PANEL.DIAGRAM_BRAINSTORM_MIN_WIDTH}px`,
-            maxWidth: `${PANEL.DIAGRAM_BRAINSTORM_MAX_WIDTH}px`,
-            marginTop: `${PANEL_INSET.TOP}px`,
-            marginBottom: `${PANEL_INSET.BOTTOM}px`,
-            maxHeight: `calc(var(--mg-vvh, 100dvh) - ${PANEL_INSET.VERTICAL_TOTAL}px)`,
+            backgroundColor: canvasThemeBg,
+            paddingLeft: '24px',
+            paddingRight: '8px',
+            paddingTop: isMindMapRibbonFamily ? '10px' : `${PANEL_INSET.TOP}px`,
+            paddingBottom: isMindMapRibbonFamily ? '10px' : `${PANEL_INSET.BOTTOM}px`,
           }"
         >
-          <ExpertSkeletonPanel @close="expertSkeleton.closePanel" />
+          <div
+            class="flex flex-1 flex-col min-h-0 bg-white dark:bg-gray-800 border border-slate-200/90 dark:border-gray-700 rounded-2xl shadow-[0_10px_28px_rgba(15,23,42,0.08),0_2px_6px_rgba(15,23,42,0.04)] overflow-hidden"
+            :style="{
+              width: 'min(380px, 28vw)',
+              minWidth: '330px',
+              maxWidth: '410px',
+            }"
+          >
+            <ExpertSkeletonPanel @close="expertSkeleton.closePanel" />
+          </div>
+        </div>
+      </Transition>
+
+      <!-- Concept Map Automated Assessment split left card (deducted from canvas width so fitView centers cleanly) -->
+      <Transition name="diagram-brainstorm-slide">
+        <div
+          v-if="
+            !dragPracticeSplitOpen &&
+            conceptMapAssessment.isOpen.value &&
+            diagramStore.type === 'concept_map' &&
+            !panelsStore.diagramBrainstormPanel.isOpen &&
+            !expertSkeleton.isOpen.value &&
+            !isViewer &&
+            !mindClassroomSlideDeck
+          "
+          class="cm-assess-panel-split shrink-0 flex flex-col self-stretch z-30"
+          :style="{
+            backgroundColor: canvasThemeBg,
+            paddingLeft: '24px',
+            paddingRight: '8px',
+            paddingTop: isMindMapRibbonFamily ? '10px' : `${PANEL_INSET.TOP}px`,
+            paddingBottom: isMindMapRibbonFamily ? '10px' : `${PANEL_INSET.BOTTOM}px`,
+          }"
+        >
+          <div
+            class="flex flex-1 flex-col min-h-0 bg-white border border-slate-200/90 rounded-2xl shadow-[0_10px_28px_rgba(15,23,42,0.08),0_2px_6px_rgba(15,23,42,0.04)] overflow-hidden"
+            :style="{
+              width: 'min(336px, 25vw)',
+              minWidth: '300px',
+              maxWidth: '352px',
+            }"
+          >
+            <ConceptMapAssessmentPanel @close="conceptMapAssessment.closePanel" />
+          </div>
         </div>
       </Transition>
 
@@ -1969,33 +2198,6 @@ onUnmounted(() => {
           />
 
           <HanddrawnFocusQuestionPrompt v-if="diagramStore.type === 'concept_map'" />
-          <!-- Concept Map Automated Assessment floating transparent frame over live canvas -->
-          <Transition name="diagram-brainstorm-slide">
-            <div
-              v-if="
-                !dragPracticeSplitOpen &&
-                conceptMapAssessment.isOpen.value &&
-                diagramStore.type === 'concept_map' &&
-                !panelsStore.diagramBrainstormPanel.isOpen &&
-                !expertSkeleton.isOpen.value &&
-                !isViewer &&
-                !mindClassroomSlideDeck
-              "
-              class="cm-assess-floating-shell absolute z-40 flex flex-col rounded-2xl overflow-hidden"
-              :style="{
-                left: '20px',
-                top: `${PANEL_INSET.TOP}px`,
-                bottom: `${PANEL_INSET.BOTTOM}px`,
-                width: 'min(460px, 34vw)',
-                minWidth: '420px',
-                maxWidth: '480px',
-                border: '1.5px solid rgba(148, 163, 184, 0.48)',
-                background: 'transparent',
-              }"
-            >
-              <ConceptMapAssessmentPanel @close="conceptMapAssessment.closePanel" />
-            </div>
-          </Transition>
           <ConceptMapAssessmentCallouts v-if="diagramStore.type === 'concept_map'" />
           <NovakConceptMapStreamBar v-if="diagramStore.type === 'concept_map'" />
           <CausalLoopToolbarOverlay v-if="diagramStore.type === 'causal_loop_diagram'" />

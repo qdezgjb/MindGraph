@@ -6,7 +6,7 @@
  * panel, and positions non-overlapping callout cards with smooth Bézier arrows
  * in the left/right blank margins of the canvas without mutating diagramStore.data.
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import { eventBus } from '@/composables/core/useEventBus'
 import { useLanguage } from '@/composables/core/useLanguage'
@@ -136,16 +136,112 @@ export interface ComputedCalloutLayout {
   tipAngleDeg: number
 }
 
-const DEFAULT_CALLOUT_WIDTH = 304
-const DEFAULT_CALLOUT_HEIGHT = 132
-const CALLOUT_EDGE_MARGIN = 14
-const CALLOUT_EXTERIOR_GAP = 54
-const CALLOUT_BOTTOM_GAP = 42
-const CALLOUT_STACK_GAP = 16
-const CALLOUT_TOP_MARGIN = 18
-const CALLOUT_BOTTOM_MARGIN = 22
-const CALLOUT_BAND_PAD_Y = 54
+const DEFAULT_CALLOUT_WIDTH = 220
+const DEFAULT_CALLOUT_HEIGHT = 92
+const CALLOUT_EDGE_MARGIN = 12
+const CALLOUT_EXTERIOR_GAP = 28
+const CALLOUT_MIN_EXTERIOR_GAP = 14
+const CALLOUT_BOTTOM_GAP = 24
+const CALLOUT_STACK_GAP = 10
+const CALLOUT_TOP_MARGIN = 12
+const CALLOUT_BOTTOM_MARGIN = 14
+const CALLOUT_BAND_PAD_Y = 36
 const CALLOUT_ARROW_TIP_INSET = 10
+const CALLOUT_NODE_CLEARANCE = 10
+
+interface BoxRect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+function rectOverlapArea(a: BoxRect, b: BoxRect, pad = 0): number {
+  const ox = Math.min(a.left + a.width + pad, b.left + b.width) - Math.max(a.left - pad, b.left)
+  if (ox <= 0) return 0
+  const oy = Math.min(a.top + a.height + pad, b.top + b.height) - Math.max(a.top - pad, b.top)
+  if (oy <= 0) return 0
+  return ox * oy
+}
+
+function totalRectOverlap(cand: BoxRect, rects: readonly BoxRect[], pad: number): number {
+  let sum = 0
+  for (const r of rects) {
+    sum += rectOverlapArea(cand, r, pad)
+  }
+  return sum
+}
+
+/**
+ * Convert a desired single-side pixel margin to VueFlow's numeric padding ratio.
+ * VueFlow computes `parsePadding(p, V) = floor((V - V / (1 + p)) * 0.5)`.
+ */
+function pxToVueFlowPaddingRatio(desiredPx: number, viewportSize: number): number {
+  if (viewportSize <= 120) return 0.12
+  const clampedPx = Math.max(0, Math.min(desiredPx, viewportSize * 0.34))
+  const denom = Math.max(120, viewportSize - 2 * clampedPx)
+  return Number(((2 * clampedPx) / denom).toFixed(4))
+}
+
+function measureRightCanvasSize(): { width: number; height: number } | null {
+  if (typeof document === 'undefined') return null
+  const el =
+    (document.querySelector('.canvas-page__diagram .vue-flow') as HTMLElement | null) ??
+    (document.querySelector('.canvas-page__diagram') as HTMLElement | null)
+  if (!el) return null
+  const rect = el.getBoundingClientRect()
+  if (rect.width < 120 || rect.height < 120) return null
+  return { width: rect.width, height: rect.height }
+}
+
+function emitFitInRemainingCanvas(nodeIds: string[], reserveCallouts: boolean): void {
+  if (nodeIds.length === 0) {
+    eventBus.emit('view:fit_to_canvas_requested', {
+      animate: true,
+      userInitiated: true,
+    })
+    return
+  }
+
+  const size = measureRightCanvasSize()
+  if (!size) {
+    eventBus.emit('view:fit_to_nodes_requested', {
+      nodeIds,
+      animate: true,
+      duration: 320,
+      padding: reserveCallouts
+        ? { left: 0.65, right: 0.65, top: 0.1, bottom: 0.24 }
+        : { left: 0.16, right: 0.16, top: 0.1, bottom: 0.14 },
+      userInitiated: true,
+    })
+    return
+  }
+
+  const sideReservePx = reserveCallouts
+    ? Math.min(DEFAULT_CALLOUT_WIDTH + CALLOUT_EDGE_MARGIN + 22, size.width * 0.27)
+    : 42
+  const topReservePx = 24
+  const bottomReservePx = reserveCallouts
+    ? Math.min(DEFAULT_CALLOUT_HEIGHT + 26, size.height * 0.17)
+    : 28
+
+  const sideRatio = pxToVueFlowPaddingRatio(sideReservePx, size.width)
+  const topRatio = pxToVueFlowPaddingRatio(topReservePx, size.height)
+  const bottomRatio = pxToVueFlowPaddingRatio(bottomReservePx, size.height)
+
+  eventBus.emit('view:fit_to_nodes_requested', {
+    nodeIds,
+    animate: true,
+    duration: 320,
+    padding: {
+      left: sideRatio,
+      right: sideRatio,
+      top: topRatio,
+      bottom: bottomRatio,
+    },
+    userInitiated: true,
+  })
+}
 
 function clamp(value: number, min: number, max: number): number {
   if (max < min) return min
@@ -587,6 +683,121 @@ export function computeAssessmentCalloutLayouts(params: {
   const placedLeft = resolveVerticalStack(leftItems, containerSize.height)
   const placedRight = resolveVerticalStack(rightItems, containerSize.height)
 
+  const allNodeRects: BoxRect[] = Array.from(anchorRects.values())
+  const placedCardRects: BoxRect[] = results.map((r) => ({
+    left: r.cardLeft,
+    top: r.cardTop,
+    width: r.cardWidth,
+    height: r.cardHeight,
+  }))
+
+  const maxRightCardLeft = (w: number) =>
+    Math.max(minLeftEdge, containerSize.width - w - CALLOUT_EDGE_MARGIN)
+  const maxCardTop = (h: number) =>
+    Math.max(CALLOUT_TOP_MARGIN, containerSize.height - h - CALLOUT_BOTTOM_MARGIN)
+
+  function pickCollisionFreePlacement(
+    preferredSide: CalloutSide,
+    idealLeft: number,
+    idealTop: number,
+    width: number,
+    height: number,
+    anchorRect: AssessmentRectMetrics
+  ): { side: CalloutSide; left: number; top: number } {
+    const initialLeft = clamp(idealLeft, minLeftEdge, maxRightCardLeft(width))
+    const initialTop = clamp(idealTop, CALLOUT_TOP_MARGIN, maxCardTop(height))
+    const initialRect: BoxRect = { left: initialLeft, top: initialTop, width, height }
+    if (
+      totalRectOverlap(initialRect, allNodeRects, CALLOUT_NODE_CLEARANCE) === 0 &&
+      totalRectOverlap(initialRect, placedCardRects, CALLOUT_STACK_GAP) === 0
+    ) {
+      return { side: preferredSide, left: initialLeft, top: initialTop }
+    }
+
+    const anchorCenterX = anchorRect.left + anchorRect.width / 2
+    const anchorCenterY = anchorRect.top + anchorRect.height / 2
+    const topMax = maxCardTop(height)
+    const rightEdgeLeft = maxRightCardLeft(width)
+    const candidates: Array<{ side: CalloutSide; left: number; top: number }> = [
+      { side: preferredSide, left: initialLeft, top: initialTop },
+    ]
+
+    // 1. Scan vertical pockets along left and right exterior margins (hugging edge or contour).
+    const stepY = 20
+    const ySamples: number[] = []
+    for (let y = CALLOUT_TOP_MARGIN; y <= topMax; y += stepY) {
+      ySamples.push(y)
+    }
+    if (ySamples.length === 0 || ySamples[ySamples.length - 1] < topMax) {
+      ySamples.push(topMax)
+    }
+
+    for (const y of ySamples) {
+      const { exteriorLeft, exteriorRight } = resolveRowExteriorBounds(
+        y,
+        height,
+        anchorRect,
+        anchorRects,
+        diagramBounds
+      )
+      const leftContourX = clamp(
+        exteriorLeft - width - CALLOUT_MIN_EXTERIOR_GAP,
+        minLeftEdge,
+        rightEdgeLeft
+      )
+      const rightContourX = clamp(
+        exteriorRight + CALLOUT_MIN_EXTERIOR_GAP,
+        minLeftEdge,
+        rightEdgeLeft
+      )
+      candidates.push({ side: 'left', left: minLeftEdge, top: y })
+      if (Math.abs(leftContourX - minLeftEdge) > 6) {
+        candidates.push({ side: 'left', left: leftContourX, top: y })
+      }
+      candidates.push({ side: 'right', left: rightEdgeLeft, top: y })
+      if (Math.abs(rightContourX - rightEdgeLeft) > 6) {
+        candidates.push({ side: 'right', left: rightContourX, top: y })
+      }
+    }
+
+    // 2. Scan open pockets along bottom and top margins.
+    const stepX = 32
+    const bottomY = clamp(
+      diagramBounds.top + diagramBounds.height + CALLOUT_MIN_EXTERIOR_GAP,
+      CALLOUT_TOP_MARGIN,
+      topMax
+    )
+    const topY = clamp(
+      diagramBounds.top - height - CALLOUT_MIN_EXTERIOR_GAP,
+      CALLOUT_TOP_MARGIN,
+      topMax
+    )
+    for (let x = minLeftEdge; x <= rightEdgeLeft; x += stepX) {
+      candidates.push({ side: 'bottom', left: x, top: bottomY })
+      candidates.push({ side: 'top', left: x, top: topY })
+    }
+    candidates.push({ side: 'bottom', left: rightEdgeLeft, top: bottomY })
+    candidates.push({ side: 'top', left: rightEdgeLeft, top: topY })
+
+    let best = candidates[0]
+    let bestScore = Infinity
+    for (const cand of candidates) {
+      const rect: BoxRect = { left: cand.left, top: cand.top, width, height }
+      const nodeHit = totalRectOverlap(rect, allNodeRects, CALLOUT_NODE_CLEARANCE)
+      const cardHit = totalRectOverlap(rect, placedCardRects, CALLOUT_STACK_GAP)
+      const cx = cand.left + width / 2
+      const cy = cand.top + height / 2
+      const dist = Math.hypot(cx - anchorCenterX, cy - anchorCenterY)
+      const sidePenalty = cand.side === preferredSide ? 0 : 180
+      const score = cardHit * 1_000_000 + nodeHit * 50_000 + sidePenalty + dist
+      if (score < bestScore) {
+        bestScore = score
+        best = cand
+      }
+    }
+    return best
+  }
+
   for (const item of placedLeft) {
     const { exteriorLeft } = resolveRowExteriorBounds(
       item.top,
@@ -596,15 +807,24 @@ export function computeAssessmentCalloutLayouts(params: {
       diagramBounds
     )
     const idealLeft = exteriorLeft - item.width - CALLOUT_EXTERIOR_GAP
-    const cardLeft = clamp(
-      idealLeft,
-      minLeftEdge,
-      Math.max(minLeftEdge, containerSize.width - item.width - CALLOUT_EDGE_MARGIN)
-    )
-    const connector = buildCalloutConnector(
+    const chosen = pickCollisionFreePlacement(
       'left',
-      cardLeft,
+      idealLeft,
       item.top,
+      item.width,
+      item.height,
+      item.anchorRect
+    )
+    placedCardRects.push({
+      left: chosen.left,
+      top: chosen.top,
+      width: item.width,
+      height: item.height,
+    })
+    const connector = buildCalloutConnector(
+      chosen.side,
+      chosen.left,
+      chosen.top,
       item.width,
       item.height,
       item.anchorRect,
@@ -615,9 +835,9 @@ export function computeAssessmentCalloutLayouts(params: {
     )
     results.push({
       callout: item.callout,
-      side: 'left',
-      cardLeft,
-      cardTop: item.top,
+      side: chosen.side,
+      cardLeft: chosen.left,
+      cardTop: chosen.top,
       cardWidth: item.width,
       cardHeight: item.height,
       ...connector,
@@ -633,15 +853,24 @@ export function computeAssessmentCalloutLayouts(params: {
       diagramBounds
     )
     const idealRight = exteriorRight + CALLOUT_EXTERIOR_GAP
-    const cardLeft = clamp(
-      idealRight,
-      minLeftEdge,
-      Math.max(minLeftEdge, containerSize.width - item.width - CALLOUT_EDGE_MARGIN)
-    )
-    const connector = buildCalloutConnector(
+    const chosen = pickCollisionFreePlacement(
       'right',
-      cardLeft,
+      idealRight,
       item.top,
+      item.width,
+      item.height,
+      item.anchorRect
+    )
+    placedCardRects.push({
+      left: chosen.left,
+      top: chosen.top,
+      width: item.width,
+      height: item.height,
+    })
+    const connector = buildCalloutConnector(
+      chosen.side,
+      chosen.left,
+      chosen.top,
       item.width,
       item.height,
       item.anchorRect,
@@ -652,16 +881,16 @@ export function computeAssessmentCalloutLayouts(params: {
     )
     results.push({
       callout: item.callout,
-      side: 'right',
-      cardLeft,
-      cardTop: item.top,
+      side: chosen.side,
+      cardLeft: chosen.left,
+      cardTop: chosen.top,
       cardWidth: item.width,
       cardHeight: item.height,
       ...connector,
     })
   }
 
-  // Place bottom-exterior cards horizontally without overlap.
+  // Place bottom-exterior cards horizontally without overlap against nodes or side cards.
   if (bottomItems.length > 0) {
     bottomItems.sort((a, b) => a.cardLeft - b.cardLeft)
     for (let i = 1; i < bottomItems.length; i += 1) {
@@ -693,15 +922,25 @@ export function computeAssessmentCalloutLayouts(params: {
         item.anchorRect,
         anchorRects
       )
-      const cardTop = clamp(
-        colBottom + CALLOUT_BOTTOM_GAP,
-        CALLOUT_TOP_MARGIN,
-        Math.max(CALLOUT_TOP_MARGIN, containerSize.height - item.height - CALLOUT_BOTTOM_MARGIN)
-      )
-      const connector = buildCalloutConnector(
+      const idealBottomTop = colBottom + CALLOUT_BOTTOM_GAP
+      const chosen = pickCollisionFreePlacement(
         'bottom',
         item.cardLeft,
-        cardTop,
+        idealBottomTop,
+        item.width,
+        item.height,
+        item.anchorRect
+      )
+      placedCardRects.push({
+        left: chosen.left,
+        top: chosen.top,
+        width: item.width,
+        height: item.height,
+      })
+      const connector = buildCalloutConnector(
+        chosen.side,
+        chosen.left,
+        chosen.top,
         item.width,
         item.height,
         item.anchorRect,
@@ -712,9 +951,9 @@ export function computeAssessmentCalloutLayouts(params: {
       )
       results.push({
         callout: item.callout,
-        side: 'bottom',
-        cardLeft: item.cardLeft,
-        cardTop,
+        side: chosen.side,
+        cardLeft: chosen.left,
+        cardTop: chosen.top,
         cardWidth: item.width,
         cardHeight: item.height,
         ...connector,
@@ -740,15 +979,47 @@ const customCalloutOffsets = ref<Map<string, { dx: number; dy: number }>>(new Ma
 const activeCalloutId = ref<string | null>(null)
 let activeController: AbortController | null = null
 
-export function closeConceptMapAssessmentPanel(): void {
+export function refitConceptMapForAssessment(): boolean {
+  if (!isOpen.value) return false
+  const diagramStore = resolvePaintDiagramSession()
+  const nodeIds = (diagramStore.data?.nodes ?? []).map((n) => n.id).filter(Boolean)
+  const hasCallouts =
+    showCallouts.value &&
+    Boolean(report.value?.canvas_callouts.some((c) => !dismissedCalloutIds.value.has(c.id)))
+  void nextTick(() => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => emitFitInRemainingCanvas(nodeIds, hasCallouts))
+    } else {
+      emitFitInRemainingCanvas(nodeIds, hasCallouts)
+    }
+  })
+  return true
+}
+
+export function closeConceptMapAssessmentPanel(options?: { refit?: boolean }): void {
+  const wasOpen = isOpen.value
   activeController?.abort()
   activeController = null
   isLoading.value = false
   isOpen.value = false
   activeCalloutId.value = null
+  if (options?.refit && wasOpen) {
+    const diagramStore = resolvePaintDiagramSession()
+    const nodeIds = (diagramStore.data?.nodes ?? []).map((n) => n.id).filter(Boolean)
+    if (nodeIds.length > 0) {
+      void nextTick(() => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => emitFitInRemainingCanvas(nodeIds, false))
+        } else {
+          emitFitInRemainingCanvas(nodeIds, false)
+        }
+      })
+    }
+  }
 }
 
-export function resetConceptMapAssessmentSession(): void {
+export function resetConceptMapAssessmentSession(): boolean {
+  const wasOpen = isOpen.value
   activeController?.abort()
   activeController = null
   isLoading.value = false
@@ -759,6 +1030,7 @@ export function resetConceptMapAssessmentSession(): void {
   dismissedCalloutIds.value = new Set()
   customCalloutOffsets.value = new Map()
   activeCalloutId.value = null
+  return wasOpen
 }
 
 export function useConceptMapAssessment() {
@@ -869,9 +1141,22 @@ export function useConceptMapAssessment() {
       previousScore.value = report.value.overall_score
     }
     errorMessage.value = ''
+    const wasClosed = !isOpen.value
     isOpen.value = true
     isLoading.value = true
     activeCalloutId.value = null
+
+    // Immediately fit into the newly narrowed right-side canvas when the split panel opens.
+    if (wasClosed) {
+      const initialIds = data.nodes.map((n) => n.id).filter(Boolean)
+      void nextTick(() => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => emitFitInRemainingCanvas(initialIds, true))
+        } else {
+          emitFitInRemainingCanvas(initialIds, true)
+        }
+      })
+    }
 
     activeController?.abort()
     const controller = new AbortController()
@@ -926,23 +1211,17 @@ export function useConceptMapAssessment() {
       customCalloutOffsets.value = new Map()
       showCallouts.value = true
 
-      // Fit the concept map in the open canvas area to the right of the floating left assessment frame,
-      // leaving comfortable room on the left, right, and bottom for floating callout cards.
+      // Wait for split-panel DOM geometry, then fit the concept map into the remaining
+      // right-side canvas width with balanced side reserves so callout cards never overlap nodes.
       const allNodeIds = data.nodes.map((n) => n.id).filter(Boolean)
-      if (allNodeIds.length > 0) {
-        eventBus.emit('view:fit_to_nodes_requested', {
-          nodeIds: allNodeIds,
-          animate: true,
-          duration: 340,
-          padding: { left: 0.36, right: 0.14, top: 0.1, bottom: 0.22 },
-          userInitiated: true,
-        })
-      } else {
-        eventBus.emit('view:fit_to_canvas_requested', {
-          animate: true,
-          userInitiated: true,
-        })
-      }
+      const hasCallouts = payload.report.canvas_callouts.length > 0
+      void nextTick(() => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => emitFitInRemainingCanvas(allNodeIds, hasCallouts))
+        } else {
+          emitFitInRemainingCanvas(allNodeIds, hasCallouts)
+        }
+      })
       return true
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
