@@ -59,7 +59,22 @@ export function splitCubicBezierAt(
 }
 
 /**
- * Split a full cubic bezier path string at midpoint (t=0.5).
+ * Parse straight line SVG path string (format: M x0,y0 L x1,y1).
+ * Returns endpoints [p0, p1] or null if parse fails.
+ */
+export function parseStraightLinePath(path: string): [Point, Point] | null {
+  const match = path.match(/^M\s*([\d.-]+)[,\s]+([\d.-]+)\s+L\s*([\d.-]+)[,\s]+([\d.-]+)$/)
+  if (!match) return null
+
+  const [, x0, y0, x1, y1] = match.map(Number)
+  return [
+    { x: x0, y: y0 },
+    { x: x1, y: y1 },
+  ]
+}
+
+/**
+ * Split a full cubic bezier or straight line path string at midpoint (t=0.5).
  * Returns { segment1, segment2 } or null if parse fails.
  */
 export function splitBezierPathAtMidpoint(path: string): {
@@ -67,22 +82,35 @@ export function splitBezierPathAtMidpoint(path: string): {
   segment2: string
 } | null {
   const points = parseCubicBezierPath(path)
-  if (!points) return null
+  if (points) {
+    const [segment1, segment2] = splitCubicBezierAt(points[0], points[1], points[2], points[3], 0.5)
+    return { segment1, segment2 }
+  }
 
-  const [segment1, segment2] = splitCubicBezierAt(points[0], points[1], points[2], points[3], 0.5)
-
-  return { segment1, segment2 }
+  const line = parseStraightLinePath(path)
+  if (!line) return null
+  const [p0, p1] = line
+  const mid = lerp(p0, p1, 0.5)
+  return {
+    segment1: `M${p0.x},${p0.y} L${mid.x},${mid.y}`,
+    segment2: `M${mid.x},${mid.y} L${p1.x},${p1.y}`,
+  }
 }
 
-/** Point on a cubic bezier path at parameter t (0–1). */
+/** Point on a cubic bezier or straight line path at parameter t (0–1). */
 export function pointOnCubicBezierPath(path: string, t: number): Point | null {
   const points = parseCubicBezierPath(path)
-  if (!points) return null
-  const [p0, p1, p2, p3] = points
-  const p11 = lerp(p0, p1, t)
-  const p21 = lerp(p1, p2, t)
-  const p31 = lerp(p2, p3, t)
-  const p12 = lerp(p11, p21, t)
-  const p22 = lerp(p21, p31, t)
-  return lerp(p12, p22, t)
+  if (points) {
+    const [p0, p1, p2, p3] = points
+    const p11 = lerp(p0, p1, t)
+    const p21 = lerp(p1, p2, t)
+    const p31 = lerp(p2, p3, t)
+    const p12 = lerp(p11, p21, t)
+    const p22 = lerp(p21, p31, t)
+    return lerp(p12, p22, t)
+  }
+
+  const line = parseStraightLinePath(path)
+  if (!line) return null
+  return lerp(line[0], line[1], t)
 }
