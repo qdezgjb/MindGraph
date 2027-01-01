@@ -6,7 +6,7 @@
  * Applies the relaid-out Canvas Persist Spec with full Undo/Redo support,
  * real-DOM post-measure overlap guard, and smooth viewport framing.
  */
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 import { useCollabGuestAiGate } from '@/composables/collab/useCollabGuestAiGate'
 import { eventBus } from '@/composables/core/useEventBus'
@@ -209,6 +209,33 @@ export function useConceptMapAutoLayout() {
 
       diagramStore.clearSelection()
       diagramStore.pushHistory('novak_auto_layout')
+
+      const emitLayoutFit = () => {
+        const nodeIds = (diagramStore.data?.nodes ?? []).map((n) => n.id).filter(Boolean)
+        if (nodeIds.length > 0) {
+          eventBus.emit('view:fit_to_nodes_requested', {
+            nodeIds,
+            animate: true,
+            duration: 300,
+            padding: { left: 0.12, right: 0.14, top: 0.08, bottom: 0.1 },
+            userInitiated: true,
+          })
+          return
+        }
+        eventBus.emit('view:fit_to_canvas_requested', {
+          animate: true,
+          userInitiated: true,
+        })
+      }
+      void nextTick(() => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(emitLayoutFit)
+          })
+        } else {
+          emitLayoutFit()
+        }
+      })
 
       const usedFallback = Boolean(payload.summary?.fallback_used)
       if (usedFallback) {

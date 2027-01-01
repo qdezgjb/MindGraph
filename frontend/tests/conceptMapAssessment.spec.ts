@@ -187,6 +187,48 @@ describe('computeAssessmentCalloutLayouts', () => {
     }
   })
 
+  it('relocates colliding left callouts into open non-overlapping pockets instead of covering nodes', () => {
+    // Wide middle row leaves only ~90px on the left, while upper-left & lower-left have open space.
+    const anchorRects = new Map<string, AssessmentRectMetrics>([
+      ['n_top', { left: 480, top: 80, width: 120, height: 38 }],
+      ['n_mid_left_outer', { left: 100, top: 340, width: 120, height: 40 }],
+      ['n_mid_left_inner', { left: 260, top: 320, width: 130, height: 40 }],
+      ['n_mid_center', { left: 460, top: 330, width: 120, height: 40 }],
+      ['n_mid_right', { left: 660, top: 340, width: 120, height: 40 }],
+      ['n_bot_center', { left: 450, top: 560, width: 140, height: 40 }],
+    ])
+    const diagramBounds: AssessmentRectMetrics = {
+      left: 100,
+      top: 80,
+      width: 680,
+      height: 520,
+    }
+
+    const layouts = computeAssessmentCalloutLayouts({
+      callouts: [
+        makeCallout('c_a', 'n_mid_left_inner', 'warning'),
+        makeCallout('c_b', 'n_mid_left_outer', 'warning'),
+      ],
+      anchorRects,
+      diagramBounds,
+      containerSize: { width: 1120, height: 740 },
+    })
+
+    expect(layouts).toHaveLength(2)
+    const nodes = Array.from(anchorRects.values())
+    for (const layout of layouts) {
+      for (const node of nodes) {
+        const ox =
+          Math.min(layout.cardLeft + layout.cardWidth, node.left + node.width) -
+          Math.max(layout.cardLeft, node.left)
+        const oy =
+          Math.min(layout.cardTop + layout.cardHeight, node.top + node.height) -
+          Math.max(layout.cardTop, node.top)
+        expect(ox > 0 && oy > 0).toBe(false)
+      }
+    }
+  })
+
   it('returns empty array when container is too small or callouts are empty', () => {
     const diagramBounds: AssessmentRectMetrics = { left: 50, top: 50, width: 200, height: 200 }
     expect(

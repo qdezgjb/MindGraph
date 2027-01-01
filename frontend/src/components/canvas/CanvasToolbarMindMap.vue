@@ -112,6 +112,7 @@ import {
   focusHanddrawnFocusQuestionNode,
   openHanddrawnFocusPrompt,
 } from '@/composables/novakConceptMap/useHanddrawnConceptMap'
+import { useNovakConceptMapNodeExpand } from '@/composables/novakConceptMap/useNovakConceptMapNodeExpand'
 import {
   CANVAS_CLIPBOARD_EXPORT_MENU_ITEM,
   CANVAS_MINDMAP_EXPORT_MENU_ITEMS,
@@ -164,6 +165,7 @@ const panelsStore = usePanelsStore()
 const expertSkeleton = useExpertSkeletonMap()
 const conceptMapAssessment = useConceptMapAssessment()
 const conceptMapAutoLayout = useConceptMapAutoLayout()
+const novakNodeExpand = useNovakConceptMapNodeExpand()
 const savedDiagramsStore = useSavedDiagramsStore()
 const shareSeminarOpen = ref(false)
 const knowledgeOpen = ref(false)
@@ -176,7 +178,7 @@ const ribbon = useMindMapRibbonActions()
 const classroomStore = useMindClassroomStore()
 const voiceNotesStore = useVoiceNotesStore()
 const route = useRoute()
-const { activeTool, handleToolSelect, openTool } = useMindMapSideToolbarState()
+const { activeTool, closeActiveTool, handleToolSelect, openTool } = useMindMapSideToolbarState()
 const sourceLock = useDiagramSourceLock()
 const docGenerateLocked = computed(() => sourceLock.isLocked('doc'))
 const webGenerateLocked = computed(() => sourceLock.isLocked('web'))
@@ -380,6 +382,8 @@ async function handleHanddrawnConceptMapClick(): Promise<void> {
     return
   }
 
+  closeActiveTool()
+  panelsStore.closeDiagramBrainstorm()
   resetExpertSkeletonSession()
   closeConceptMapAssessmentPanel()
   const focusNode = clearCanvasForHanddrawnConceptMap(diagramStore, currentLanguage.value)
@@ -420,6 +424,8 @@ async function handleConceptMapAutoLayoutClick(): Promise<void> {
     notifyCollabGuestAiBlocked()
     return
   }
+  closeActiveTool()
+  panelsStore.closeDiagramBrainstorm()
   closeHanddrawnFocusPrompt()
   closeConceptMapAssessmentPanel()
   if (expertSkeleton.isOpen.value) {
@@ -437,15 +443,16 @@ function handleExpertSkeletonMapClick(): void {
     return
   }
 
+  closeActiveTool()
+  panelsStore.closeDiagramBrainstorm()
+  closeHanddrawnFocusPrompt()
+  closeConceptMapAssessmentPanel()
+
   const result = startExpertSkeletonMap(diagramStore)
   if (!result.ok) {
     notify.warningKey('conceptMap.novak.expertSkeletonEmpty')
     return
   }
-
-  panelsStore.closeDiagramBrainstorm()
-  closeHanddrawnFocusPrompt()
-  closeConceptMapAssessmentPanel()
 }
 
 const conceptMapAssessLabel = computed(() => {
@@ -454,15 +461,33 @@ const conceptMapAssessLabel = computed(() => {
   return 'Auto Score Map'
 })
 
+const conceptMapNodeExpandLabel = computed(() => {
+  if (novakNodeExpand.isExpanding.value) {
+    if (currentLanguage.value === 'zh') return '正在补充…'
+    if (currentLanguage.value === 'zh-tw') return '正在補充…'
+    return 'Expanding…'
+  }
+  if (currentLanguage.value === 'zh') return '补充节点内容'
+  if (currentLanguage.value === 'zh-tw') return '補充節點內容'
+  return 'Expand Node'
+})
+
+const conceptMapNodeExpandTooltip = computed(() => {
+  if (currentLanguage.value === 'zh') return '围绕选中概念节点补充拓展 3 个关联概念及连接词'
+  if (currentLanguage.value === 'zh-tw') return '圍繞選中概念節點補充拓展 3 個關聯概念及連接詞'
+  return 'Expand 3 interrelated concepts and linking phrases around the selected concept node'
+})
+
 function handleConceptMapAssessClick(): void {
   if (conceptMapAssessment.isOpen.value) {
-    closeConceptMapAssessmentPanel()
+    closeConceptMapAssessmentPanel({ refit: true })
     return
   }
   if (aiBlockedByCollab.value) {
     notifyCollabGuestAiBlocked()
     return
   }
+  closeActiveTool()
   panelsStore.closeDiagramBrainstorm()
   if (expertSkeleton.isOpen.value) {
     exitExpertSkeletonMap(diagramStore)
@@ -1762,8 +1787,47 @@ watch(
               />
             </button>
           </I18nTooltip>
+          <ElTooltip
+            v-if="caps.subgraph && caps.conceptMap"
+            :content="
+              aiBlockedByCollab ? t('canvas.toolbar.collabAiBlocked') : conceptMapNodeExpandTooltip
+            "
+            placement="bottom"
+            :disabled="shortLabels && !aiBlockedByCollab"
+          >
+            <button
+              type="button"
+              class="mm-btn"
+              :class="{
+                'is-dimmed':
+                  aiBlockedByCollab || !ribbon.hasSelection || novakNodeExpand.isExpanding.value,
+              }"
+              :disabled="novakNodeExpand.isExpanding.value"
+              :aria-disabled="
+                aiBlockedByCollab || !ribbon.hasSelection || novakNodeExpand.isExpanding.value
+              "
+              :aria-label="
+                aiBlockedByCollab ? t('canvas.toolbar.collabAiBlocked') : conceptMapNodeExpandLabel
+              "
+              @click="
+                onGuestAiToolClick($event, () =>
+                  requireNodeSelection(() => ribbon.requestAiSubgraph())
+                )
+              "
+            >
+              <Loader2
+                v-if="novakNodeExpand.isExpanding.value"
+                class="w-4 h-4 animate-spin"
+              />
+              <GitBranch
+                v-else
+                class="w-4 h-4"
+              />
+              <span class="mm-btn__label">{{ conceptMapNodeExpandLabel }}</span>
+            </button>
+          </ElTooltip>
           <I18nTooltip
-            v-if="caps.subgraph"
+            v-else-if="caps.subgraph"
             :k="
               aiBlockedByCollab
                 ? 'canvas.toolbar.collabAiBlocked'

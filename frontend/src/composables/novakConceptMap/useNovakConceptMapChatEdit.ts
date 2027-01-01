@@ -7,6 +7,7 @@
  * post-measure added-node overlap clearance, and smooth viewport framing.
  */
 import type { NodeDimensionsMap } from '@/composables/diagrams/conceptMapHandles'
+import { refitConceptMapForAssessment } from '@/composables/novakConceptMap/useConceptMapAssessment'
 import { canvasRunModel } from '@/config/canvasLlmMenu'
 import { applyThemeToConceptMapSpec } from '@/config/novakConceptMapStyle'
 import type { LocaleCode } from '@/i18n/locales'
@@ -153,6 +154,51 @@ function normalizeClarifyChoices(raw: unknown): OneSentenceClarifyChoice[] {
   return list
 }
 
+function emitPostEditViewportFit(diagramStore: DiagramSession): void {
+  if (refitConceptMapForAssessment()) {
+    return
+  }
+  const nodeIds = (diagramStore.data?.nodes ?? []).map((n) => n.id).filter(Boolean)
+  if (typeof document !== 'undefined' && nodeIds.length > 0) {
+    const oneSentenceEl = document.querySelector(
+      '.mind-map-one-sentence-panel'
+    ) as HTMLElement | null
+    const canvasEl =
+      (document.querySelector('.canvas-page__diagram .vue-flow') as HTMLElement | null) ??
+      (document.querySelector('.canvas-page__diagram') as HTMLElement | null)
+    const panelWidth = oneSentenceEl?.getBoundingClientRect().width ?? 0
+    const canvasWidth = canvasEl?.getBoundingClientRect().width ?? 0
+    if (panelWidth > 80 && canvasWidth > panelWidth + 200) {
+      const reserveLeftPx = Math.min(panelWidth + 28, canvasWidth * 0.44)
+      const leftRatio = Number(
+        ((2 * reserveLeftPx) / Math.max(160, canvasWidth - 2 * reserveLeftPx)).toFixed(4)
+      )
+      diagramStore.viewBus.emit('view:fit_to_nodes_requested', {
+        nodeIds,
+        animate: true,
+        duration: 300,
+        padding: { left: leftRatio, right: 0.1, top: 0.1, bottom: 0.12 },
+        userInitiated: true,
+      })
+      return
+    }
+  }
+  if (nodeIds.length > 0) {
+    diagramStore.viewBus.emit('view:fit_to_nodes_requested', {
+      nodeIds,
+      animate: true,
+      duration: 300,
+      padding: { left: 0.12, right: 0.14, top: 0.08, bottom: 0.1 },
+      userInitiated: true,
+    })
+    return
+  }
+  diagramStore.viewBus.emit('view:fit_to_canvas_requested', {
+    animate: true,
+    userInitiated: true,
+  })
+}
+
 function schedulePostEditLocalClearance(
   diagramStore: DiagramSession,
   addedNodeIds: readonly string[]
@@ -164,7 +210,7 @@ function schedulePostEditLocalClearance(
     for (const patch of patches) {
       diagramStore.updateNodePosition(patch.id, { x: patch.x, y: patch.y })
     }
-    diagramStore.viewBus.emit('view:fit_to_canvas_requested', { animate: true })
+    emitPostEditViewportFit(diagramStore)
   }
   if (typeof window !== 'undefined') {
     window.setTimeout(runSweep, 160)

@@ -455,7 +455,7 @@ export function startExpertSkeletonMap(diagramStore: DiagramSession): ExpertSkel
   isPanelOpen.value = true
 
   const fitNodeIds = extraction.skeletonData.nodes.map((node) => node.id)
-  void nextTick(() => {
+  const emitSkeletonFit = () => {
     eventBus.emit('view:fit_to_nodes_requested', {
       nodeIds: fitNodeIds,
       animate: true,
@@ -465,6 +465,13 @@ export function startExpertSkeletonMap(diagramStore: DiagramSession): ExpertSkel
       topRatio: 0.14,
       userInitiated: true,
     })
+  }
+  void nextTick(() => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(emitSkeletonFit)
+    } else {
+      emitSkeletonFit()
+    }
   })
 
   return {
@@ -546,8 +553,28 @@ export function restoreFullMapFromExpertSkeleton(diagramStore: DiagramSession): 
   diagramStore.pushHistory('Restore full concept map from expert skeleton')
   resetExpertSkeletonSession()
 
-  void nextTick(() => {
+  const emitRestoreFit = () => {
+    const nodeIds = (diagramStore.data?.nodes ?? []).map((n) => n.id).filter(Boolean)
+    if (nodeIds.length > 0) {
+      eventBus.emit('view:fit_to_nodes_requested', {
+        nodeIds,
+        animate: true,
+        duration: 300,
+        padding: { left: 0.12, right: 0.14, top: 0.08, bottom: 0.1 },
+        userInitiated: true,
+      })
+      return
+    }
     eventBus.emit('view:fit_to_canvas_requested', { animate: true, userInitiated: true })
+  }
+  void nextTick(() => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(emitRestoreFit)
+      })
+    } else {
+      emitRestoreFit()
+    }
   })
   return true
 }
@@ -557,9 +584,35 @@ export function restoreFullMapFromExpertSkeleton(diagramStore: DiagramSession): 
  * whenever a pre-skeleton snapshot is available.
  */
 export function exitExpertSkeletonMap(diagramStore: DiagramSession): boolean {
+  const wasOpen = isPanelOpen.value
   const restored = restoreFullMapFromExpertSkeleton(diagramStore)
   if (!restored) {
     resetExpertSkeletonSession()
+    if (wasOpen) {
+      const emitExitFit = () => {
+        const nodeIds = (diagramStore.data?.nodes ?? []).map((n) => n.id).filter(Boolean)
+        if (nodeIds.length > 0) {
+          eventBus.emit('view:fit_to_nodes_requested', {
+            nodeIds,
+            animate: true,
+            duration: 300,
+            padding: { left: 0.12, right: 0.14, top: 0.08, bottom: 0.1 },
+            userInitiated: true,
+          })
+          return
+        }
+        eventBus.emit('view:fit_to_canvas_requested', { animate: true, userInitiated: true })
+      }
+      void nextTick(() => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(emitExitFit)
+          })
+        } else {
+          emitExitFit()
+        }
+      })
+    }
   }
   return restored
 }

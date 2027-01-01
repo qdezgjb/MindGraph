@@ -129,8 +129,9 @@ function measureCallouts(): void {
   const cardSizes = new Map<string, { width: number; height: number }>()
   for (const [id, el] of cardElMap.entries()) {
     const cr = el.getBoundingClientRect()
-    if (cr.width > 20 && cr.height > 20) {
-      cardSizes.set(id, { width: cr.width, height: cr.height })
+    if (cr.height > 20) {
+      // Keep width driven by DEFAULT_CALLOUT_WIDTH while measuring real rendered height.
+      cardSizes.set(id, { width: 0, height: cr.height })
     }
   }
 
@@ -217,13 +218,13 @@ watch(
     await nextTick()
     attachObservers()
     measureCallouts()
-    // Re-measure after card DOM heights and fitView transition settle (~380ms).
+    // Re-measure after card DOM heights and fitView transition settle (~420ms).
     settleTimer = window.setTimeout(() => {
       settleTimer = null
       measureCallouts()
       // Second pass once actual card heights are recorded in cardElMap.
       scheduleMeasure()
-    }, 380)
+    }, 420)
   },
   { immediate: true }
 )
@@ -397,16 +398,16 @@ function handleCardClick(item: ComputedCalloutLayout): void {
             :d="item.arrowPath"
             fill="none"
             :stroke="item.callout.severity === 'error' ? '#e11d48' : '#ea580c'"
-            stroke-width="7.5"
+            stroke-width="6"
             stroke-linecap="round"
-            stroke-opacity="0.14"
+            stroke-opacity="0.12"
           />
           <!-- Primary vivid solid gradient curve -->
           <path
             :d="item.arrowPath"
             fill="none"
             :stroke="`url(#cm-callout-grad-${item.callout.id})`"
-            stroke-width="2.6"
+            stroke-width="2.2"
             stroke-linecap="round"
           />
           <!-- Subtle luminous shimmer flowing toward the target node -->
@@ -482,17 +483,17 @@ function handleCardClick(item: ComputedCalloutLayout): void {
     >
       <div class="cm-callout-card__head">
         <GripVertical
-          class="cm-callout-card__grip h-4 w-4 shrink-0"
+          class="cm-callout-card__grip h-3.5 w-3.5 shrink-0"
           aria-hidden="true"
         />
         <span class="cm-callout-card__badge">
           <AlertTriangle
             v-if="item.callout.severity === 'error'"
-            class="h-3.5 w-3.5 shrink-0"
+            class="h-3 w-3 shrink-0"
           />
           <Sparkles
             v-else
-            class="h-3.5 w-3.5 shrink-0"
+            class="h-3 w-3 shrink-0"
           />
           <span>
             {{ item.callout.severity === 'error' ? copy.errorBadge : copy.warningBadge }}
@@ -506,7 +507,7 @@ function handleCardClick(item: ComputedCalloutLayout): void {
           :title="copy.dismissLabel"
           @click.stop="dismissCallout(item.callout.id)"
         >
-          <X class="h-4 w-4" />
+          <X class="h-3.5 w-3.5" />
         </button>
       </div>
 
@@ -587,17 +588,16 @@ function handleCardClick(item: ComputedCalloutLayout): void {
 .cm-callout-card {
   position: absolute;
   pointer-events: auto;
-  padding: 13px 15px 14px;
-  border-radius: 14px;
-  border: 2px solid #f97316;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 247, 237, 0.96) 100%);
-  backdrop-filter: blur(10px);
+  padding: 8px 10px 9px;
+  border-radius: 10px;
+  border: 1.5px solid #fb923c;
+  background: #ffffff;
   box-shadow:
-    0 10px 26px rgba(234, 88, 12, 0.16),
-    0 2px 6px rgba(15, 23, 42, 0.06);
+    0 8px 20px rgba(234, 88, 12, 0.12),
+    0 2px 5px rgba(15, 23, 42, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -613,19 +613,19 @@ function handleCardClick(item: ComputedCalloutLayout): void {
   z-index: 48;
   transition: none;
   box-shadow:
-    0 18px 38px rgba(234, 88, 12, 0.28),
-    0 0 0 3px rgba(249, 115, 22, 0.28);
+    0 14px 30px rgba(234, 88, 12, 0.24),
+    0 0 0 2.5px rgba(249, 115, 22, 0.25);
 }
 
 .cm-callout-card.is-error.is-dragging {
   box-shadow:
-    0 18px 38px rgba(225, 29, 72, 0.3),
-    0 0 0 3px rgba(225, 29, 72, 0.28);
+    0 14px 30px rgba(225, 29, 72, 0.26),
+    0 0 0 2.5px rgba(225, 29, 72, 0.25);
 }
 
 .cm-callout-card__grip {
   color: #cbd5e1;
-  margin-left: -4px;
+  margin-left: -3px;
   margin-right: -2px;
   transition: color 0.15s ease;
 }
@@ -641,49 +641,51 @@ function handleCardClick(item: ComputedCalloutLayout): void {
 }
 
 .cm-callout-card.is-error {
-  border-color: #e11d48;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 241, 242, 0.96) 100%);
+  border-color: #f43f5e;
+  background: #ffffff;
   box-shadow:
-    0 10px 26px rgba(225, 29, 72, 0.18),
-    0 2px 6px rgba(15, 23, 42, 0.06);
+    0 8px 20px rgba(225, 29, 72, 0.13),
+    0 2px 5px rgba(15, 23, 42, 0.05);
 }
 
 .cm-callout-card.is-warning {
-  border-color: #f97316;
+  border-color: #fb923c;
 }
 
 .cm-callout-card.is-active {
   z-index: 42;
   transform: translateY(-2px);
+  border-color: #f97316;
   box-shadow:
-    0 14px 32px rgba(234, 88, 12, 0.24),
-    0 0 0 3px rgba(249, 115, 22, 0.24);
+    0 12px 26px rgba(234, 88, 12, 0.2),
+    0 0 0 2.5px rgba(249, 115, 22, 0.2);
 }
 
 .cm-callout-card.is-error.is-active {
+  border-color: #e11d48;
   box-shadow:
-    0 14px 32px rgba(225, 29, 72, 0.26),
-    0 0 0 3px rgba(225, 29, 72, 0.24);
+    0 12px 26px rgba(225, 29, 72, 0.22),
+    0 0 0 2.5px rgba(225, 29, 72, 0.2);
 }
 
 .cm-callout-card.is-dimmed {
-  opacity: 0.45;
+  opacity: 0.72;
 }
 
 .cm-callout-card__head {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
 }
 
 .cm-callout-card__badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2.5px 9px;
+  gap: 3px;
+  padding: 1.5px 6.5px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
@@ -700,10 +702,10 @@ function handleCardClick(item: ComputedCalloutLayout): void {
 }
 
 .cm-callout-card__title {
-  font-size: 15.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #0f172a;
-  line-height: 1.35;
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -715,11 +717,11 @@ function handleCardClick(item: ComputedCalloutLayout): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
   color: #64748b;
   cursor: pointer;
@@ -733,25 +735,25 @@ function handleCardClick(item: ComputedCalloutLayout): void {
 
 .cm-callout-card__problem {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.55;
-  color: #1e293b;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #334155;
 }
 
 .cm-callout-card__suggestion {
-  padding: 8px 10px;
-  border-radius: 9px;
-  font-size: 14px;
-  line-height: 1.55;
+  padding: 5.5px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 1.45;
   color: #9a3412;
-  background: rgba(255, 237, 213, 0.72);
-  border: 1px solid #fdba74;
-  border-left: 3.5px solid #ea580c;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-left: 3px solid #ea580c;
 }
 
 .cm-callout-card.is-error .cm-callout-card__suggestion {
-  background: rgba(255, 228, 230, 0.72);
-  border-color: #fda4af;
+  background: #fff1f2;
+  border-color: #fecdd3;
   border-left-color: #e11d48;
   color: #9f1239;
 }

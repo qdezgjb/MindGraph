@@ -304,20 +304,20 @@ function handleSelectDiagnostic(diag: AssessmentPropositionDiagnostic): void {
 }
 
 function handleClose(): void {
-  closePanel()
+  closePanel({ refit: true })
   emit('close')
 }
 </script>
 
 <template>
   <div
-    class="cm-assess-panel flex flex-col h-full bg-transparent text-slate-800"
+    class="cm-assess-panel flex flex-1 flex-col min-h-0 bg-white text-slate-800"
     data-testid="concept-map-assessment-panel"
   >
     <!-- Header -->
     <div class="cm-assess-panel__header">
       <div class="cm-assess-panel__title-wrap">
-        <Award class="h-5 w-5 text-indigo-600 shrink-0" />
+        <Award class="h-4 w-4 text-indigo-600 shrink-0" />
         <h3 class="cm-assess-panel__title">{{ copy.title }}</h3>
       </div>
       <div class="cm-assess-panel__header-actions">
@@ -329,7 +329,7 @@ function handleClose(): void {
           @click="void runAssessment()"
         >
           <RefreshCw
-            class="h-4 w-4"
+            class="h-3.5 w-3.5"
             :class="{ 'animate-spin': isLoading }"
           />
           <span>{{ copy.rescore }}</span>
@@ -342,7 +342,7 @@ function handleClose(): void {
           data-testid="concept-map-assess-close-btn"
           @click="handleClose"
         >
-          <X class="h-4 w-4" />
+          <X class="h-3.5 w-3.5" />
         </button>
       </div>
     </div>
@@ -751,31 +751,31 @@ function handleClose(): void {
 
 <style scoped>
 .cm-assess-panel {
-  font-size: 15px;
-  background: transparent;
+  font-size: 13px;
+  background: #ffffff;
 }
 
 .cm-assess-panel__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 15px 18px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.34);
-  background: transparent;
+  gap: 8px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
   flex-shrink: 0;
 }
 
 .cm-assess-panel__title-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
 .cm-assess-panel__title {
   margin: 0;
-  font-size: 17px;
+  font-size: 14.5px;
   font-weight: 700;
   color: #0f172a;
 }
@@ -783,20 +783,20 @@ function handleClose(): void {
 .cm-assess-panel__header-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .cm-assess-panel__icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  border-radius: 8px;
-  background: transparent;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
   color: #334155;
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -806,8 +806,8 @@ function handleClose(): void {
 }
 
 .cm-assess-panel__icon-btn:hover:not(:disabled) {
-  background: rgba(59, 91, 219, 0.08);
-  border-color: rgba(59, 91, 219, 0.45);
+  background: #f5f7ff;
+  border-color: #c7d2fe;
   color: #3b5bdb;
 }
 
@@ -820,11 +820,11 @@ function handleClose(): void {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 18px 20px;
+  padding: 12px 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  background: transparent;
+  gap: 13px;
+  background: #ffffff;
 }
 
 .cm-assess-panel__state {
@@ -834,70 +834,70 @@ function handleClose(): void {
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 12px;
-  padding: 40px 18px;
+  gap: 10px;
+  padding: 30px 14px;
 }
 
 .cm-assess-panel__state-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   color: #1e293b;
 }
 
 .cm-assess-panel__state-desc {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.55;
-  color: #475569;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #64748b;
 }
 
 .cm-assess-panel__retry-btn {
-  padding: 7px 16px;
+  padding: 6px 14px;
   border: none;
-  border-radius: 8px;
+  border-radius: 7px;
   background: #3b5bdb;
   color: #ffffff;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .cm-assess-hero {
-  padding: 15px 16px;
-  border-radius: 13px;
-  border: 1px solid rgba(59, 91, 219, 0.34);
-  background: transparent;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid #e0e7ff;
+  background: #f8faff;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
 }
 
 .cm-assess-hero.is-excellent {
-  border-color: rgba(16, 185, 129, 0.45);
-  background: transparent;
+  border-color: #bbf7d0;
+  background: #f0fdf7;
 }
 
 .cm-assess-hero.is-low {
-  border-color: rgba(225, 29, 72, 0.42);
-  background: transparent;
+  border-color: #fecdd3;
+  background: #fff5f6;
 }
 
 .cm-assess-hero__top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .cm-assess-hero__score-group {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
 }
 
 .cm-assess-hero__score {
-  font-size: 38px;
+  font-size: 28px;
   font-weight: 800;
   line-height: 1;
   color: #1e3a8a;
@@ -913,99 +913,99 @@ function handleClose(): void {
 }
 
 .cm-assess-hero__max {
-  font-size: 14.5px;
-  color: #475569;
+  font-size: 12.5px;
+  color: #64748b;
   font-weight: 500;
 }
 
 .cm-assess-hero__delta {
-  padding: 2px 8px;
+  padding: 1.5px 6px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
 .cm-assess-hero__delta.is-up {
-  border: 1px solid rgba(21, 128, 61, 0.35);
-  background: transparent;
+  border: 1px solid #bbf7d0;
+  background: #ecfdf5;
   color: #15803d;
 }
 
 .cm-assess-hero__delta.is-down {
-  border: 1px solid rgba(190, 18, 60, 0.35);
-  background: transparent;
+  border: 1px solid #fecdd3;
+  background: #fff1f2;
   color: #be123c;
 }
 
 .cm-assess-hero__grade {
-  padding: 4px 11px;
+  padding: 2.5px 8px;
   border-radius: 999px;
-  border: 1px solid rgba(59, 91, 219, 0.35);
-  background: transparent;
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
   color: #3b5bdb;
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .cm-assess-hero__badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 5px;
 }
 
 .cm-assess-pill {
-  padding: 3px 10px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: transparent;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  color: #1e293b;
-  font-size: 12.5px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
 .cm-assess-hero__stats {
   margin: 0;
-  font-size: 13.5px;
-  color: #475569;
+  font-size: 12px;
+  color: #64748b;
 }
 
 .cm-assess-fallback-note {
   margin: 0;
-  padding: 8px 11px;
+  padding: 7px 10px;
   border-radius: 8px;
-  background: transparent;
-  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: #fffbeb;
+  border: 1px solid #fde68a;
   color: #92400e;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .cm-assess-callout-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 11px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.38);
-  background: transparent;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
 }
 
 .cm-assess-callout-bar__left,
 .cm-assess-callout-bar__right {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .cm-assess-callout-bar__label {
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #1e293b;
 }
 
 .cm-assess-callout-bar__count {
-  font-size: 12.5px;
-  color: #475569;
+  font-size: 11.5px;
+  color: #64748b;
 }
 
 .cm-assess-link-btn {
@@ -1013,7 +1013,7 @@ function handleClose(): void {
   border: none;
   background: transparent;
   color: #3b5bdb;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1025,16 +1025,16 @@ function handleClose(): void {
 .cm-assess-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 2px;
+  gap: 7px;
+  padding-top: 1px;
 }
 
 .cm-assess-section__title {
   margin: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 15.5px;
+  gap: 5px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #0f172a;
 }
@@ -1042,38 +1042,38 @@ function handleClose(): void {
 .cm-assess-radar-wrap {
   display: flex;
   justify-content: center;
-  padding: 6px 0 4px;
+  padding: 2px 0;
 }
 
 .cm-assess-radar {
-  width: 248px;
-  height: 214px;
+  width: 204px;
+  height: 174px;
   overflow: visible;
 }
 
 .cm-assess-radar__label {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  fill: #1e293b;
+  fill: #334155;
 }
 
 .cm-assess-dims {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
 }
 
 .cm-assess-dim {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .cm-assess-dim__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  font-size: 12.5px;
 }
 
 .cm-assess-dim__name {
@@ -1082,7 +1082,7 @@ function handleClose(): void {
 }
 
 .cm-assess-dim__score {
-  color: #475569;
+  color: #64748b;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1091,9 +1091,9 @@ function handleClose(): void {
 }
 
 .cm-assess-dim__track {
-  height: 7px;
+  height: 5.5px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.28);
+  background: #edf2f7;
   overflow: hidden;
 }
 
@@ -1106,9 +1106,9 @@ function handleClose(): void {
 
 .cm-assess-dim__summary {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: #334155;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #475569;
 }
 
 .cm-assess-list {
@@ -1117,30 +1117,30 @@ function handleClose(): void {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .cm-assess-list--improve li {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 8px 11px;
-  border-radius: 9px;
-  background: transparent;
-  border: 1px solid rgba(217, 119, 6, 0.4);
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
   color: #78350f;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .cm-assess-list__num {
   flex-shrink: 0;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: 999px;
   background: #f59e0b;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -1148,57 +1148,57 @@ function handleClose(): void {
 }
 
 .cm-assess-list--strength li {
-  padding: 8px 12px;
-  border-radius: 9px;
-  background: transparent;
-  border: 1px solid rgba(16, 185, 129, 0.42);
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f0fdf7;
+  border: 1px solid #d1fae5;
   border-left: 3px solid #10b981;
   color: #065f46;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .cm-assess-missing-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .cm-assess-missing-item {
-  padding: 9px 12px;
-  border-radius: 9px;
-  background: transparent;
-  border: 1px solid rgba(148, 163, 184, 0.42);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
 }
 
 .cm-assess-missing-item__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .cm-assess-missing-item__concept {
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #1e3a8a;
 }
 
 .cm-assess-missing-item__attach {
-  font-size: 12.5px;
-  color: #334155;
-  background: transparent;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  padding: 2px 8px;
+  font-size: 11px;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 1.5px 7px;
   border-radius: 999px;
 }
 
 .cm-assess-missing-item__reason {
-  margin: 5px 0 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: #334155;
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #475569;
 }
 
 .cm-assess-cross-list {
@@ -1207,78 +1207,79 @@ function handleClose(): void {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .cm-assess-cross-list li {
-  padding: 9px 12px;
-  border-radius: 9px;
-  background: transparent;
-  border: 1px solid rgba(59, 91, 219, 0.36);
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f8faff;
+  border: 1px solid #dbeafe;
   color: #1e3a8a;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .cm-assess-diag-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .cm-assess-tabs {
   display: inline-flex;
   padding: 2px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.4);
-  background: transparent;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
 }
 
 .cm-assess-tab {
-  padding: 4px 10px;
+  padding: 3px 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
   color: #475569;
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .cm-assess-tab.is-active {
-  background: rgba(59, 91, 219, 0.12);
+  background: #ffffff;
   color: #1e3a8a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .cm-assess-diag-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .cm-assess-empty {
   margin: 0;
-  padding: 12px;
+  padding: 10px;
   border-radius: 8px;
-  background: transparent;
-  border: 1px dashed rgba(148, 163, 184, 0.45);
-  color: #475569;
-  font-size: 13.5px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+  font-size: 12px;
   text-align: center;
 }
 
 .cm-assess-diag-card {
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.4);
-  background: transparent;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease,
@@ -1286,8 +1287,8 @@ function handleClose(): void {
 }
 
 .cm-assess-diag-card:hover {
-  border-color: #60a5fa;
-  background: rgba(59, 91, 219, 0.04);
+  border-color: #93c5fd;
+  background: #f8faff;
 }
 
 .cm-assess-diag-card.is-misconception {
@@ -1304,91 +1305,94 @@ function handleClose(): void {
 
 .cm-assess-diag-card.is-spotlight {
   border-color: #3b5bdb;
-  box-shadow: 0 0 0 2px rgba(59, 91, 219, 0.18);
+  box-shadow: 0 0 0 2px rgba(59, 91, 219, 0.16);
 }
 
 .cm-assess-diag-card__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: 11.5px;
 }
 
 .cm-assess-diag-card__badge {
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 1.5px 6.5px;
   border-radius: 999px;
 }
 
 .cm-assess-diag-card.is-misconception .cm-assess-diag-card__badge {
-  border: 1px solid rgba(190, 18, 60, 0.35);
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
   color: #be123c;
 }
 
 .cm-assess-diag-card.is-improvable .cm-assess-diag-card__badge {
-  border: 1px solid rgba(180, 83, 9, 0.35);
+  background: #fffbeb;
+  border: 1px solid #fde68a;
   color: #b45309;
 }
 
 .cm-assess-diag-card.is-accurate .cm-assess-diag-card__badge {
-  border: 1px solid rgba(21, 128, 61, 0.35);
+  background: #ecfdf5;
+  border: 1px solid #bbf7d0;
   color: #15803d;
 }
 
 .cm-assess-diag-card__score {
-  color: #475569;
+  color: #64748b;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .cm-assess-diag-card__stmt {
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #0f172a;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .cm-assess-diag-card__problem {
   margin: 0;
-  font-size: 13.5px;
-  color: #334155;
-  line-height: 1.5;
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.45;
 }
 
 .cm-assess-diag-card__sugg {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 12px;
   color: #1e3a8a;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .cm-assess-overview-card {
   margin: 0;
-  padding: 11px 13px;
-  border-radius: 10px;
-  background: transparent;
-  border: 1px solid rgba(59, 91, 219, 0.32);
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #f8faff;
+  border: 1px solid #e0e7ff;
   border-left: 3px solid #3b5bdb;
-  color: #0f172a;
-  font-size: 14.5px;
-  line-height: 1.65;
+  color: #1e293b;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .cm-assess-hero__callout-ctrl {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px dashed rgba(148, 163, 184, 0.42);
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
 }
 
 .cm-assess-hero__callout-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13.5px;
+  gap: 5px;
+  font-size: 12px;
   font-weight: 600;
   color: #1e293b;
 }
@@ -1398,25 +1402,25 @@ function handleClose(): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.42);
-  background: transparent;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
   color: #334155;
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .cm-assess-collapse-trigger:hover {
-  background: rgba(59, 91, 219, 0.06);
+  background: #f1f5f9;
   color: #0f172a;
 }
 
 .cm-assess-diag-subtitle {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  color: #475569;
+  color: #64748b;
 }
 </style>
