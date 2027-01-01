@@ -46,6 +46,7 @@ _CLIENT_PATHS = (
     ("PATCH", "/api/certification/courses/{course_id}"),
     ("GET", "/api/certification/courses/{course_id}/cover"),
     ("PUT", "/api/certification/courses/{course_id}/outline"),
+    ("GET", "/api/mindagent/threads"),
     ("GET", "/api/mindmate/seminar/my/hosted"),
     ("POST", "/api/mindmate/seminar/background-files"),
     ("POST", "/api/mindmate/seminar/{session_id}/messages"),
@@ -106,12 +107,13 @@ def _mounted() -> set[tuple[str, str]]:
     """Resolve nested prefixes without invoking live callbacks or relying on a non-404 response."""
     paths: list[tuple[str, str]] = []
     for route in iter_route_contexts(app.routes):
+        path = route.path
         if isinstance(route.original_route, WebSocketRoute):
-            paths.append(("WS", route.starlette_route.path))
-        elif isinstance(route.original_route, Mount):
-            paths.append(("MOUNT", route.original_route.path))
-        elif route.path and route.methods:
-            paths.extend((method, route.path) for method in route.methods)
+            paths.append(("WS", path or ""))
+        elif isinstance(route.original_route, Mount) and path:
+            paths.append(("MOUNT", path))
+        elif path and route.methods:
+            paths.extend((method, path) for method in route.methods)
     unique = set(paths)
     assert len(unique) == len(paths), {key for key in unique if paths.count(key) > 1}
     return unique
@@ -184,6 +186,15 @@ def test_socket_reaches_auth(path: str, monkeypatch: pytest.MonkeyPatch) -> None
         ("GET", "/api/my-library/learning-sheets"),
         ("GET", "/api/my-library/course-resources"),
         ("GET", "/api/my-library/conversations"),
+        ("GET", "/api/library-teaching-designs"),
+        ("POST", "/api/library-teaching-designs"),
+        ("GET", "/api/library-teaching-designs/design-id/file"),
+        ("PATCH", "/api/library-teaching-designs/design-id"),
+        ("DELETE", "/api/library-teaching-designs/design-id"),
+        ("DELETE", "/api/mindmate/seminar/session-id/library"),
+        ("DELETE", "/api/mindmate/seminar/my/library/session-id"),
+        ("PATCH", "/api/mindmate/seminar/my/library/session-id"),
+        ("GET", "/api/mindmate/seminar/my/library"),
         ("GET", "/api/showcase/admin/stats/overview"),
         ("POST", "/api/concept-maps/root_concept/generate"),
         ("POST", "/api/thinking/ai_brainstorm/start"),
@@ -191,6 +202,7 @@ def test_socket_reaches_auth(path: str, monkeypatch: pytest.MonkeyPatch) -> None
         ("POST", "/api/canvas-collab/join"),
         ("GET", "/api/diagrams/1/canvas-collab/status"),
         ("GET", "/api/devices"),
+        ("GET", "/api/mindagent/threads"),
         ("GET", "/api/mindmate/org-members"),
         ("GET", "/api/doc-summary/chat-handoff/waiting"),
     ],
@@ -204,8 +216,10 @@ def test_protected_routes_reach_auth(method: str, path: str) -> None:
         FEATURE_CLIP_TEACHING=True,
         FEATURE_CERTIFICATION=True,
         FEATURE_AI_COURSE_RESOURCE=True,
+        FEATURE_TEACHING_WORKSPACE=True,
         FEATURE_LIBRARY=False,
         FEATURE_KNOWLEDGE_SPACE=False,
+        FEATURE_MINDAGENT=True,
     )
     with patch.object(feature_gate, "config", flags):
         response = TestClient(app).request(method, path, follow_redirects=False)
