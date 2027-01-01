@@ -55,6 +55,8 @@ FEATURE_KEY_TO_CONFIG_ATTR = {
     "feature_ai_course_resource": "FEATURE_AI_COURSE_RESOURCE",
     "feature_student_learning_space": "FEATURE_STUDENT_LEARNING_SPACE",
     "feature_concept_map": "FEATURE_CONCEPT_MAP",
+    "feature_mindagent": "FEATURE_MINDAGENT",
+    "feature_teaching_workspace": "FEATURE_TEACHING_WORKSPACE",
 }
 
 # Keys whose Permissions UI is enforced by ``user_has_feature_access`` on the API.

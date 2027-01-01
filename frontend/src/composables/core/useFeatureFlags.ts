@@ -57,6 +57,8 @@ export function useFeatureFlags() {
   const featureKittyAgent = computed(() => true)
   const featureThinkingCoins = computed(() => live.value?.feature_thinking_coins ?? false)
   const featureConceptMap = computed(() => live.value?.feature_concept_map ?? false)
+  const featureMindagent = computed(() => live.value?.feature_mindagent ?? false)
+  const featureTeachingWorkspace = computed(() => live.value?.feature_teaching_workspace ?? false)
   const workshopChatPreviewOrgIds = computed(() => live.value?.workshop_chat_preview_org_ids ?? [])
   const featureOrgAccess = computed(() => live.value?.feature_org_access ?? {})
   const captchaProvider = computed(() => live.value?.captcha_provider ?? 'legacy')
@@ -86,6 +88,8 @@ export function useFeatureFlags() {
     featureKittyAgent,
     featureThinkingCoins,
     featureConceptMap,
+    featureMindagent,
+    featureTeachingWorkspace,
     workshopChatPreviewOrgIds,
     featureOrgAccess,
     captchaProvider,

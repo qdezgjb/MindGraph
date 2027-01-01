@@ -7,12 +7,10 @@ import { useRouter } from 'vue-router'
 
 import type { UserSettingsTab } from '@/components/settings/userSettingsTabs'
 import {
-  DATA_CENTER_VIEWS,
   type DataCenterView,
   canViewDataCenterSubView,
   defaultDataCenterView,
   isDataCenterView,
-  visibleDataCenterViews,
 } from '@/composables/admin/adminDataCenterViews'
 import { defaultFeatureDevSubtab } from '@/composables/admin/adminFeatureDevNav'
 import { defaultShowcaseSubtab } from '@/composables/admin/adminShowcaseNav'
@@ -78,6 +76,8 @@ export function useAppSidebar() {
     featureShowcase,
     featureZhihui,
     featureLibrary,
+    featureMindagent,
+    featureTeachingWorkspace,
     featureSmartResponse,
     featureTeacherUsage,
     featureKittyAgent,
@@ -150,7 +150,6 @@ export function useAppSidebar() {
   const showManagementPanelSubnav = computed(() => adminNavTabs.value.length > 1)
   const { can, canViewSettingsSubtab, capabilities } = useAdminAccess()
   const expandedPanel = ref<string | null>(null)
-  const dataCenterNavExpanded = ref(false)
   const showcasePendingCount = ref(0)
   const showcaseRejectedCount = ref(0)
 
@@ -180,11 +179,6 @@ export function useAppSidebar() {
   })
 
   const managementPanelExpanded = computed(() => expandedPanel.value === 'admin')
-
-  const dataCenterNavViews = computed(() => {
-    const allowed = new Set(visibleDataCenterViews(capabilities.value))
-    return DATA_CENTER_VIEWS.filter((view) => allowed.has(view.name))
-  })
 
   const currentDataCenterView = computed((): DataCenterView | null => {
     if (currentAdminTab.value !== 'data_center') {
@@ -359,6 +353,7 @@ export function useAppSidebar() {
   const settingsNav = useAdminSettingsNav({
     canViewSettingsSubtab,
     featureLibrary,
+    featureMindagent,
     currentAdminTab,
   })
 
@@ -410,7 +405,8 @@ export function useAppSidebar() {
       let resolvedView =
         view && isDataCenterView(view)
           ? view
-          : defaultDataCenterView(can('scope.global') && can('tab.data_center.view'))
+          : (currentDataCenterView.value ??
+            defaultDataCenterView(can('scope.global') && can('tab.data_center.view')))
       if (!canViewDataCenterSubView(resolvedView, capabilities.value)) {
         resolvedView = defaultDataCenterView(can('scope.global') && can('tab.data_center.view'))
       }
@@ -421,19 +417,6 @@ export function useAppSidebar() {
       query.organization_id = orgId
     }
     void router.push({ path: '/admin', query })
-  }
-
-  function navigateDataCenterView(view: DataCenterView): void {
-    navigateAdminTab('data_center', view)
-  }
-
-  function toggleDataCenterNav(): void {
-    if (currentAdminTab.value === 'data_center') {
-      dataCenterNavExpanded.value = !dataCenterNavExpanded.value
-      return
-    }
-    dataCenterNavExpanded.value = true
-    navigateAdminTab('data_center')
   }
 
   function toggleManagementPanel(): void {
@@ -458,12 +441,6 @@ export function useAppSidebar() {
   function adminSubItemClass(tabName: string) {
     return {
       'is-active': currentAdminTab.value === tabName,
-    }
-  }
-
-  function dataCenterSubItemClass(view: DataCenterView) {
-    return {
-      'is-active': currentAdminTab.value === 'data_center' && currentDataCenterView.value === view,
     }
   }
 
@@ -721,9 +698,6 @@ export function useAppSidebar() {
   watch(
     currentAdminTab,
     (tab) => {
-      if (tab !== 'data_center') {
-        dataCenterNavExpanded.value = false
-      }
       if (tab !== 'settings') {
         settingsNav.settingsNavExpanded.value = false
       }
@@ -898,6 +872,8 @@ export function useAppSidebar() {
     featureZhihui,
     showZhihuiNav,
     featureLibrary,
+    featureMindagent,
+    featureTeachingWorkspace,
     featureVod,
     featureClipTeaching,
     featureSmartResponse,
@@ -928,12 +904,7 @@ export function useAppSidebar() {
     showManagementPanelSubnav,
     openDirectAdminTab,
     currentAdminTab,
-    dataCenterNavViews,
-    dataCenterNavExpanded,
     currentDataCenterView,
-    navigateDataCenterView,
-    toggleDataCenterNav,
-    dataCenterSubItemClass,
     managementPanelExpanded,
     navigateAdminTab,
     toggleManagementPanel,

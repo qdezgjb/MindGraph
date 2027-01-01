@@ -150,7 +150,7 @@ const routes: RouteRecordRaw[] = [
     path: '/canvas',
     name: 'Canvas',
     component: () => import('@/pages/CanvasPage.vue'),
-    meta: { requiresAuth: true, layout: 'canvas', ...pageTitle('canvas') },
+    meta: { requiresAuth: true, layout: 'main', ...pageTitle('canvas') },
   },
   {
     path: '/l/:token',
@@ -377,7 +377,7 @@ router.beforeEach(async (to, from) => {
   if (fromCanvas && !toCanvas) {
     sessionStorage.removeItem(CANVAS_ENTRY_PATH_KEY)
   } else if (toCanvas && !fromCanvas) {
-    sessionStorage.setItem(CANVAS_ENTRY_PATH_KEY, fromPath)
+    sessionStorage.setItem(CANVAS_ENTRY_PATH_KEY, from.fullPath || fromPath)
   }
   if (
     shouldClearWorkshopSessionOnNavigate(
@@ -469,11 +469,10 @@ router.beforeEach(async (to, from) => {
     }
   }
 
-  if (
-    (to.name === 'TeachingWorkspace' || to.name === 'MobileTeachingWorkspace') &&
-    authStore.user?.role === 'student'
-  ) {
-    return { path: signedInHomePath(authStore.user.role, isMobile.value) }
+  if (to.name === 'TeachingWorkspace' || to.name === 'MobileTeachingWorkspace') {
+    if (authStore.user?.role === 'student' || !featureFlagsStore.getFeatureTeachingWorkspace()) {
+      return { path: signedInHomePath(authStore.user?.role, isMobile.value) }
+    }
   }
 
   if (to.name === 'MobileOrgs') {
@@ -603,6 +602,14 @@ router.beforeEach(async (to, from) => {
   }
   if (to.name === 'Library' && !featureFlagsStore.getFeatureLibrary()) {
     return { name: 'MindMate' }
+  }
+  if (to.name === 'MindAgent') {
+    if (authStore.user?.role === 'student') {
+      return { path: signedInHomePath(authStore.user.role, isMobile.value) }
+    }
+    if (!featureFlagsStore.getFeatureMindagent()) {
+      return { name: 'MindMate' }
+    }
   }
   if (to.name === 'ThinkingCoinsUpgrade') {
     if (!featureFlagsStore.flags?.feature_thinking_coins) {

@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastapi.routing import iter_route_contexts
 
 from routers.api.mindmate_seminar_routes import router
 from services.features.mindmate_seminar.minutes_draft import (
@@ -30,21 +31,7 @@ def _draft() -> MinutesDraftInput:
 
 def _mounted_paths() -> set[str]:
     """Paths after included seminar routers pick up the parent prefix."""
-    paths: set[str] = set()
-    for route in router.routes:
-        direct = getattr(route, "path", "")
-        if isinstance(direct, str) and direct:
-            paths.add(direct)
-        candidates = getattr(route, "effective_candidates", None)
-        if callable(candidates):
-            candidates = candidates()
-        if not isinstance(candidates, list):
-            continue
-        for candidate in candidates:
-            mounted = getattr(candidate, "path", "")
-            if isinstance(mounted, str) and mounted:
-                paths.add(mounted)
-    return paths
+    return {route.path for route in iter_route_contexts(router.routes) if route.path}
 
 
 def test_minutes_route_is_registered() -> None:
@@ -56,7 +43,9 @@ def test_prompt_keeps_the_transcript_and_asks_for_json() -> None:
     """The model sees the seminar text and the minutes keys, not a chat opener."""
     prompt = build_minutes_prompt(_draft())
     assert "只输出 JSON" in prompt
+    assert "summary" in prompt
     assert "consensus" in prompt
+    assert "不要照抄口头禅" in prompt
     assert "先改导入" in prompt
     assert "框架.pdf" in prompt
     assert "这节课的导入太长" in prompt

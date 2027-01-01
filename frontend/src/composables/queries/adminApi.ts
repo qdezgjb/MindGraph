@@ -227,6 +227,8 @@ export interface AdminFeatureFlagsPayload {
   feature_word_addin?: boolean
   feature_mcp_http?: boolean
   feature_concept_map?: boolean
+  feature_mindagent?: boolean
+  feature_teaching_workspace?: boolean
   feature_kitty_agent?: boolean
   feature_mind_classroom_slide_deck?: boolean
   feature_org_access?: Record<string, FeatureOrgAccessEntry>
@@ -313,6 +315,7 @@ export interface ExpertSchoolBindingOption {
   name: string | null
   phone: string | null
   email: string | null
+  role?: string | null
 }
 
 export interface ExpertSchoolBindingResponse {
@@ -696,11 +699,40 @@ export async function fetchAdminAdmins(): Promise<{ admins: AdminUser[]; env_adm
   return adminFetchJson('/api/auth/admin/admins')
 }
 
+async function attachRegionalExpertBoundSchools(
+  members: PlatformRoleMember[]
+): Promise<PlatformRoleMember[]> {
+  return Promise.all(
+    members.map(async (member) => {
+      if (member.bound_schools && member.bound_schools.length > 0) {
+        return member
+      }
+      try {
+        const data = await fetchAdminUserSchoolBindings(member.id)
+        const names = new Map(data.schools.map((school) => [school.id, school.name]))
+        return {
+          ...member,
+          bound_schools: data.bound_org_ids.map((id) => ({
+            id,
+            name: names.get(id) ?? null,
+          })),
+        }
+      } catch {
+        return { ...member, bound_schools: member.bound_schools ?? [] }
+      }
+    })
+  )
+}
+
 export async function fetchAdminPlatformRoleMembers(role: string): Promise<PlatformRoleMember[]> {
   const data = await adminFetchJson<{ members?: PlatformRoleMember[] }>(
     `/api/auth/admin/platform-role-members${buildQuery({ role })}`
   )
-  return data.members ?? []
+  const members = data.members ?? []
+  if (role !== 'regional_expert') {
+    return members
+  }
+  return attachRegionalExpertBoundSchools(members)
 }
 
 export async function fetchAdminManagers(): Promise<ManagerUser[]> {
