@@ -133,7 +133,7 @@ export function useNovakConceptMapNodeExpand() {
         diagramStore,
         history: [],
         language: apiLang,
-        canvasModelChoice: llmResultsStore.canvasModelChoice,
+        canvasModelChoice: llmResultsStore.canvasModelChoice ?? 'express',
         customLlmEnabled: customLlmEnabled.value,
         diagramId: savedDiagramsStore.activeDiagramId,
       })
